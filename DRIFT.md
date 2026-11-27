@@ -50,7 +50,8 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 6. **Til COO-rapporten:** 2–3 linjer: tall, hva som ble gjort, hva eieren eventuelt må gjøre (bare konto/betaling/DNS).
 
 ## Status
-- **2026-11-27:** MVP bygd og publisert på https://neimenhalao.github.io/finnord/ med NOINDEX. Søk (starter, slutter, inneholder, mønster, av bokstavene, lengde, ordklasse, bøyde former, bokmål/nynorsk), rim, ca. 28 500 ordsider, ca. 900 landingssider, /om/, /personvern/. Testet på mobil (375 px) og desktop. Venter på domene (eieren kjøper finnord.no) og GoatCounter-konto.
+- **2026-11-27:** MVP bygd og publisert på https://neimenhalao.github.io/finnord/ med NOINDEX. Søk (starter, slutter, inneholder, mønster, av bokstavene, lengde, ordklasse, bøyde former, bokmål/nynorsk), rim, 28 531 ordsider (bokmål + nynorsk), 724 rimsider, 93 landingssider (starter på, slutter på, ord med C/Q/W/X/Z, ord på 2–15 bokstaver), /rim/, /oversikt/, /om/, /personvern/. Testet live på mobil (375 px) og desktop: full søkeindeks er 521 kB (gzip) og lastes på ca. 0,2 s; mønstersøk laster én fil. CI-bygg 13 s, publisering ca. 2 min. Venter på domene (eieren kjøper finnord.no) og GoatCounter-konto.
+- Repo-variabler: bare `NOINDEX=1` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
 
 ## Lansering på finnord.no (gjør i denne rekkefølgen)
 1. Eieren: DNS hos Domeneshop for finnord.no – A-poster `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; AAAA `2606:50c0:8000::153`, `…8001::153`, `…8002::153`, `…8003::153`; `www` CNAME `neimenhalao.github.io.`
