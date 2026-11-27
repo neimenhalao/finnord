@@ -49,6 +49,44 @@ export const PAGES = {
     'sommer', 'vinter', 'høst', 'vår', 'natt', 'glad', 'fin', 'liv', 'tid', 'mor', 'far', 'barn', 'jente', 'gutt', 'stjerne', 'kake', 'fest', 'bryllup',
     'skole', 'mamma', 'pappa', 'tre', 'lys', 'fred', 'ferie', 'hei', 'god', 'år', 'nå', 'vei', 'land', 'sted', 'tusen', 'takk', 'ord'],
 
+  // Temasider med rimord (ingen ferdigskrevne vers). Ord som mangler i ordlista eller har få rim, hoppes over i bygget.
+  rimThemes: [
+    {
+      slug: 'jul', name: 'jul', h1: 'Rim til jul og julegaver',
+      title: 'Rim til jul og julegaver – rimord til julegaverim | Finnord',
+      description: 'Ord som rimer på jul, gave, pakke, nisse, snø, ribbe og andre juleord. Finn rimordene til julegaverimet, julekortet eller julesangen.',
+      intro: 'Skal du skrive rim på julegaven eller et vers i julekortet? Her er juleord med de vanligste ordene som rimer på dem. Trykk på et ord for å se alle rimene. Et godt julegaverim hinter om hva som er i pakken uten å røpe det, så begynn gjerne med ordet for gaven og finn rim på det i søket.',
+      groups: [
+        ['Julen', ['jul', 'julaften', 'advent', 'kalender', 'nisse', 'engel', 'stjerne', 'lys', 'tre', 'gran', 'kirke', 'klokke', 'fred']],
+        ['Gaven', ['gave', 'pakke', 'sokk', 'ønske', 'takk', 'glede', 'bok', 'lue', 'votter', 'skjerf']],
+        ['Julematen', ['pinnekjøtt', 'grøt', 'mandel', 'kake', 'pepperkake', 'marsipan', 'mat', 'bord', 'sild']],
+        ['Vinteren', ['snø', 'vinter', 'kald', 'frost', 'is', 'rein', 'slede', 'ski', 'natt', 'mørke']],
+        ['Til den som får gaven', ['deg', 'meg', 'venn', 'mor', 'far', 'mamma', 'pappa', 'bestemor', 'bestefar', 'barn', 'hjerte', 'kos', 'glad', 'god']],
+      ],
+    },
+    {
+      slug: 'nyttar', name: 'nyttår', h1: 'Rim til nyttår',
+      title: 'Rim til nyttår – ord som rimer på år, nytt, skål og rakett | Finnord',
+      description: 'Rimord til nyttårstalen, nyttårshilsenen eller festkortet: ord som rimer på år, nytt, skål, rakett, midnatt, ønske og lykke.',
+      intro: 'Nyttårshilsen, tale eller kort til nyttårsfesten? Her er ord som hører nyttåret til, med de vanligste rimene på hvert av dem. Trykk på et ord for å se alle rimene.',
+      groups: [
+        ['Nyttårsaften', ['nyttår', 'år', 'nytt', 'ny', 'gammel', 'midnatt', 'tolv', 'klokke', 'natt', 'rakett', 'skål', 'fest', 'kyss']],
+        ['Ønsker for året', ['ønske', 'håp', 'lykke', 'start', 'tid', 'plan', 'fred', 'helse', 'glede', 'takk']],
+      ],
+    },
+    {
+      slug: 'bursdag', name: 'bursdag', h1: 'Rim til bursdag',
+      title: 'Rim til bursdag – rimord til bursdagsvers og kort | Finnord',
+      description: 'Ord som rimer på bursdag, kake, gave, år og alder. Finn rimordene til bursdagsverset, kortet eller sangen.',
+      intro: 'Skal du skrive bursdagsvers, en hilsen i kortet eller en sang til festen? Her er bursdagsord og tall med de vanligste rimene. Trykk på et ord for å se alle rimene.',
+      groups: [
+        ['Bursdagen', ['bursdag', 'dag', 'fest', 'kake', 'lys', 'gave', 'pakke', 'sang', 'hurra', 'gratulere', 'feire', 'ballong']],
+        ['Alder', ['år', 'gammel', 'ung', 'alder', 'ti', 'tjue']],
+        ['Til bursdagsbarnet', ['deg', 'venn', 'mor', 'far', 'mamma', 'pappa', 'barn', 'jente', 'gutt', 'glad', 'god', 'fin', 'hjerte']],
+      ],
+    },
+  ],
+
   textPages({ u, prepared, counts }) {
     const n = (x) => x.toLocaleString('nb-NO');
     return [

@@ -112,8 +112,19 @@ const RIM_PAGES = new Set();
     if (cand.length >= 700) break;
   }
   for (const w of PAGES.mustRhyme) { const r = D.bm.byWord.get(w); if (r && !cand.includes(r)) cand.push(r); }
+  for (const t of PAGES.rimThemes) for (const [, ws] of t.groups) for (const w of ws) {
+    const r = D.bm.byWord.get(w);
+    if (r && !cand.includes(r) && rhymesOf(D.bm, r, 3).pure.length >= 3) cand.push(r);
+  }
   for (const r of cand) RIM_PAGES.add(r.w);
 }
+// ord → temasider de står på (for «se også»-lenker fra rimsidene)
+const THEME_OF = new Map();
+for (const t of PAGES.rimThemes) for (const [, ws] of t.groups) for (const w of ws) {
+  if (!RIM_PAGES.has(w)) continue;
+  const a = THEME_OF.get(w) || []; if (!a.includes(t)) a.push(t); THEME_OF.set(w, a);
+}
+const themePath = (t) => `/rim-til/${t.slug}/`;
 
 // ---------- prefiks/suffiks-oppslag for ordsider ----------
 for (const d of Object.values(D)) {
@@ -405,7 +416,7 @@ ${searchForm({ m: 'rim', q: w })}
 <h2 class="listh">${N(pure.length)} rim på «${esc(w)}»</h2>
 ${bySyl || '<p>Vi fant ingen rene rim. Prøv søket over.</p>'}
 ${extra}
-<p class="other"><a href="${u(wordPath('bm', w))}">Bøyning og betydning av «${esc(w)}»</a></p>`;
+<p class="other"><a href="${u(wordPath('bm', w))}">Bøyning og betydning av «${esc(w)}»</a>${(THEME_OF.get(w) || []).map((t) => ` · <a href="${u(themePath(t))}">${esc(t.h1)}</a>`).join('')}</p>`;
   pages.push({
     path: p, html: layout({
       title: `Rim på ${w} – ${N(pure.length)} ord som rimer på ${w} | Finnord`,
@@ -418,6 +429,33 @@ ${extra}
 const linkList = (items, cls = 'chips') => `<ul class="${cls}">${items.map(([t, p]) => `<li><a href="${u(p)}">${esc(t)}</a></li>`).join('')}</ul>`;
 const topRim = [...RIM_PAGES].slice(0, 400).sort((a, b) => a.localeCompare(b, 'nb'));
 
+// temasider: rimord til jul, nyttår, bursdag (ord + de vanligste rimene, lenke til hele rimsiden)
+const themeLinks = PAGES.rimThemes.map((t) => [t.h1, themePath(t)]);
+for (const t of PAGES.rimThemes) {
+  const p = themePath(t);
+  const sections = t.groups.map(([h, ws]) => {
+    const rows = ws.filter((w) => RIM_PAGES.has(w)).map((w) => {
+      const top = rhymesOf(bm, bm.byWord.get(w), 8).pure.slice(0, 8);
+      return `<li><a class="tw" href="${u(`/rim/${enc(w)}/`)}">${esc(w)}</a> <span class="tr">${top.map((x) => `<a href="${urlFor('bm')(x)}">${esc(x.w)}</a>`).join(', ')}</span></li>`;
+    });
+    return rows.length ? `<h2 class="listh">${esc(h)}</h2>\n<ul class="themelist">${rows.join('')}</ul>` : '';
+  }).join('\n');
+  const others = themeLinks.filter(([, q]) => q !== p);
+  const body = `${crumbHTML([['Forsiden', '/'], ['Rim', '/rim/'], [t.h1, p]])}
+<h1>${esc(t.h1)}</h1>
+<p class="lead">${t.intro}</p>
+${searchForm({ m: 'rim', q: '' })}
+${sections}
+<p class="note">Rimene bygger på uttalen (østnorsk) fra NB Uttale i Språkbanken. Andre dialekter kan rime annerledes, så les rimet høyt før du bruker det.</p>
+<h2>Flere rim</h2>${linkList(others)}`;
+  pages.push({
+    path: p, html: layout({
+      title: t.title, description: t.description, canonical: p, body, wide: true,
+      jsonld: crumbs([['Forsiden', '/'], ['Rim', '/rim/'], [t.h1, p]]),
+    }),
+  });
+}
+
 // rim-hub
 pages.push({
   path: '/rim/', html: layout({
@@ -427,6 +465,8 @@ pages.push({
 <h1>Finn ord som rimer</h1>
 <p class="lead">Skriv et ord, så finner vi ord som rimer på det, sortert etter stavelser og hvor vanlige de er. Fint til julegaverim, bursdagsvers, kort og sanger.</p>
 ${searchForm({ m: 'rim', q: '' })}
+<h2 class="listh">Rim til høytider og fester</h2>
+${linkList(themeLinks)}
 <h2 class="listh">Populære rim</h2>
 ${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}
 <p class="note">Rimene bygger på uttalen i NB Uttale fra Språkbanken (østnorsk), så «bord» rimer på «stor» og «god» på «tro». Ord som ikke finnes i uttaleleksikonet, er funnet ut fra stavemåten med enkle regler. Andre dialekter kan rime annerledes, så les rimet høyt før du bruker det.</p>`,
@@ -444,6 +484,7 @@ pages.push({
 <h2>Ord som slutter på</h2>${linkList(hub.end, 'chips letters')}
 <h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
 <h2>Ord etter lengde</h2>${linkList(hub.len)}
+<h2>Rim til høytider og fester</h2>${linkList(themeLinks)}
 <h2>Rim</h2>${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}`,
   }),
 });
@@ -467,7 +508,7 @@ ${searchForm({ m: 'starter', q: '', autorun: true })}
 <h2>Ord som slutter på</h2>${linkList(hub.end.filter(([t]) => t.startsWith('-')), 'chips')}
 <h2>Ord på … bokstaver</h2>${linkList(hub.len.map(([t, p]) => [t.replace(' bokstaver', ''), p]), 'chips letters')}
 <h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
-<h2>Populære rim</h2>${linkList(popular.map((w) => [`rim på ${w}`, `/rim/${enc(w)}/`]))}
+<h2>Populære rim</h2>${linkList([...themeLinks, ...popular.map((w) => [`rim på ${w}`, `/rim/${enc(w)}/`])])}
 <h2>Slik bruker du Finnord</h2>
 <dl class="how">
 <dt>Kryssord</dt><dd>Velg <b>Mønster</b> og skriv ? for bokstaver du ikke vet: <code>??k?e</code> gir ord på fem bokstaver med k som tredje og e som femte bokstav. * står for flere bokstaver: <code>sol*</code>.</dd>

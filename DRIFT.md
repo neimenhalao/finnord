@@ -54,7 +54,8 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 ## Status
 - **2026-11-27:** MVP bygd og publisert på https://neimenhalao.github.io/finnord/ med NOINDEX. Søk (starter, slutter, inneholder, mønster, av bokstavene, lengde, ordklasse, bøyde former, bokmål/nynorsk), rim, 28 531 ordsider (bokmål + nynorsk), 724 rimsider, 93 landingssider (starter på, slutter på, ord med C/Q/W/X/Z, ord på 2–15 bokstaver), /rim/, /oversikt/, /om/, /personvern/. Testet live på mobil (375 px) og desktop: full søkeindeks er 521 kB (gzip) og lastes på ca. 0,2 s; mønstersøk laster én fil. CI-bygg 13 s, publisering ca. 2 min. Venter på domene (eieren kjøper finnord.no) og GoatCounter-konto.
 - **2026-11-27 (senere):** Rim etter uttale fra NB Uttale (CC0) er standard; stavemåte er reserve. Kreditering oppdatert i bunntekst og på /om/. Fortsatt NOINDEX.
-- Repo-variabler: bare `NOINDEX=1` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
+- **2026-11-27 (kveld):** finnord.no ikke delegert ennå (NS pendingdelegation.dnshost.net, A 127.0.0.1) – ikke lansert. GoatCounter-kontoen `finnord` finnes og `GOATCOUNTER=finnord` er satt; teller fra dagens bygg. Nye temasider `/rim-til/jul/`, `/rim-til/nyttar/`, `/rim-til/bursdag/` (temaord med de vanligste rimene, lenket fra forside, /rim/, /oversikt/ og rimsidene). Tall: ikke målt ennå.
+- Repo-variabler: `NOINDEX=1` og `GOATCOUNTER=finnord` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
 
 ## Lansering på finnord.no (gjør i denne rekkefølgen)
 1. Eieren: DNS hos Domeneshop for finnord.no – A-poster `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; AAAA `2606:50c0:8000::153`, `…8001::153`, `…8002::153`, `…8003::153`; `www` CNAME `neimenhalao.github.io.`
@@ -67,7 +68,7 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 1. **Lansering på eget domene** (over). Ingenting rangerer før NOINDEX er borte.
 2. ~~Rim etter uttale med NB Uttale~~ (gjort 2026-11-27). Videre: velg den vanligste uttalen når det finnes flere, vurder valg av dialekt (vestnorsk, trøndersk, nordnorsk finnes i NB Uttale), og nynorske uttaler for ord som bare finnes på nynorsk.
 3. **Landingssider ut fra faktiske søk:** les `sok/*`-hendelser og Search Console, lag sider bare for mønstre med etterspørsel (f.eks. «ord på 5 bokstaver som starter på s», «ord som slutter på -maske»). Ingen masseproduksjon.
-4. **Sesong:** rim til jul (gave, pakke, nisse, julenek …) og rimsider for konfirmasjon, 17. mai, bursdag og bryllup før april. Egne navsider «Rim til julegaver» med lenker til rimsidene (ingen ferdigskrevne vers).
+4. **Sesong:** ~~jul, nyttår, bursdag~~ (gjort 2026-11-27, temaene ligger i `PAGES.rimThemes`). Videre: konfirmasjon, 17. mai og bryllup før april, påske før mars. Ingen ferdigskrevne vers. Kjent svakhet: tallord som «tretti», «førti» får feil rim (trykk), derfor ikke med.
 5. **Nynorske landingssider** (`/nn/starter-pa/…`) hvis Search Console viser nynorsk etterspørsel.
 6. **Fart og bruk:** service worker som gjør søket brukbart uten nett (PWA), «nylige søk» lokalt, tastatursnarveier, del-lenke for søk.
 7. **Synonymer** fra åpne kilder (f.eks. Norwegian WordNet, sjekk lisens) – «annet ord for» har stort volum, men AI-svar-risiko.
