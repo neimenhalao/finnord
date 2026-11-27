@@ -1,0 +1,11 @@
+{
+  "name": "finnord",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch-data": "node tools/fetch-data.mjs",
+    "prepare-data": "node tools/prepare.mjs",
+    "build": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs"
+  }
+}

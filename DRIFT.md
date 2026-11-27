@@ -1,0 +1,72 @@
+# Driftshåndbok – Finnord (finnord.no)
+
+Hukommelsen mellom øktene. Les den før hver økt og hold den oppdatert. Mandat og regler for hele porteføljen: `nettsteder/COO.md`.
+
+## Mål og roller
+- **Mål:** over 100 000 sidevisninger per måned organisk (SEO, deling, gjenbesøk), uten annonsebudsjett. Inntektsplan: `KOMMERSIALISERING.md`.
+- **Eier** betaler domene og gjør bare innlogging, betaling og DNS. Be aldri eieren poste, dele eller sende e-post. All vekst er COO-ens og teamets ansvar.
+- **Ikke kopier konkurrenter** (gratiskryssord.no, kryssord.org, synonymordboka.no, ordhjelp.no m.fl.): ingen tekst, design, URL-struktur, menyer, ordlister eller hint/svar-databaser derfra, og ingen skraping. Alt innhold kommer fra åpne kilder med sjekket lisens eller er vårt eget.
+- Ingen AI-skrevet tekst per ordside. Menneskelig skrevne maltekster bare på navsider og landingssider (`tools/pages.mjs`).
+
+## Systemet
+- Kode: `C:\Users\DanErikLinde\OneDrive - AREALUTVIKLING AS\Dokumenter\Claude code\finnord`, repo `neimenhalao/finnord` (offentlig), gren `main`.
+- Hosting: GitHub Pages via Actions (`.github/workflows/deploy.yml`), bygger ved hver push (ca. 3–5 min).
+- Forhåndsvisning nå: https://neimenhalao.github.io/finnord/ (NOINDEX). Når domenet er koblet: https://finnord.no.
+- Repo-variabler: `SITE_DOMAIN` (tom = github.io med `/finnord`-sti), `NOINDEX=1` (fjernes ved lansering), `GOATCOUNTER` (tom til kontoen finnes; sett til `finnord`).
+- Statistikk: GoatCounter `finnord.goatcounter.com` (når opprettet). Hendelser: `sok/<type>` og `sok/<type>/<bokstaver>` for korte søk (viser hva folk leter etter – bruk det til å velge nye landingssider).
+- Søk: Google Search Console (domeneegenskap `sc-domain:finnord.no` via TXT hos Domeneshop) + `sitemap.xml` (indeks over `sitemap-N.xml`). IndexNow: nøkkelfil `site/<32 hex>.txt`; byggejobben sammenligner `manifest.json` med publisert versjon og melder bare nye/endrede sider (maks 10 000 per bygg).
+- Lokalt: bygg til en mappe utenfor OneDrive (30 000 filer synkes ellers):
+  `OUT=<scratchpad>/dist node tools/build.mjs` og `OUT=<samme> node tools/serve.mjs` → http://localhost:4330/finnord/. Bygget tar 2–5 min på Windows, raskere i CI.
+
+## Data og lisenser (sjekket 2026-11-27)
+| Data | Kilde | Lisens | Bruk |
+|---|---|---|---|
+| Ord, bøyning, forklaring | ord.uib.no/bm/fil og /nn/fil `article.json.gz` (Bokmålsordboka/Nynorskordboka, bøyning fra Norsk ordbank) | CC BY 4.0 (UiB-lisensside 09.04.2026, lest via arkivkopi; gjelder også API og nedlasting) | Kreditering i bunntekst, på hver ordside og på /om/. Forklaringene er forkortet (står oppgitt). |
+| Vanlighet | Språkbanken N-gram bokmål (sbr-12) og nynorsk (sbr-8), `1gram_*_f1_freq.zip` | CC0 | Sum av treff for grunnform + bøyde former som bare hører til ordet. Nynorsk skalert ×19,6. |
+| Ikke brukt | NB Uttale (sbr-79) | Står som **CC0** i ressurskatalogen per 2026-11-27 | Kan gi rim etter uttale. Avventer COO-godkjenning (briefen sa «ikke bruk»). |
+| Ikke brukt | NSF-ordlista (Wordfeud) | Krever tillatelse | Ingen Wordfeud-modus. |
+
+Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til git-historikken):
+1. `node tools/fetch-data.mjs` (fra PowerShell hvis Bash ikke når nettet). Henter 6 filer, ca. 55 MB, til `data/raw/` (ikke i git).
+2. `node tools/prepare.mjs` → `data/bm.json.gz`, `data/nn.json.gz`.
+3. Bygg lokalt, stikkprøv noen ordsider, commit + push.
+
+## Hvordan siden er bygd
+- `tools/build.mjs` lager alt i `dist/`:
+  - **Ordsider** (`/ord/<ord>/`, `/nn/ord/<ord>/`) for vanlige ord: bokmål med minst 1 000 korpustreff, nynorsk med minst 5 000 (`STATIC_MIN`). Bøyning, kort forklaring, rim, ord som starter/slutter på ordet, anagrammer.
+  - **Sjeldne ord** har ingen egen side; de vises på `/vis/?d=bm&w=<ord>` (noindex, lastes fra `w/<dict>/<2 bokstaver>.json`).
+  - **Landingssider:** `/starter-pa/<x>/` (a–å), `/slutter-pa/<x>/` (bokstaver + 18 endelser), `/inneholder/<c|q|w|x|z>/`, `/bokstaver/<2–15>/`, `/rim/<ord>/` (ca. 700 vanlige ord med mange rim + faste høytidsord i `PAGES.mustRhyme`), `/rim/`, `/oversikt/`.
+  - **Søkeindekser:** `idx/<dict>/<lengde>.txt` (grunnformer, sortert etter vanlighet), `idx/<dict>/f<lengde>.txt` (bøyde former), `rim-idx/<dict>/<siste bokstav>.txt` (rimnøkler).
+- `site/js/norsk.js`: søkenøkkel, rimnøkkel (regelbasert etter stavemåte), mønster og «av bokstavene». Brukes både i bygget og i nettleseren.
+- `site/js/render.js`: felles mal for ordsider (statisk og /vis/). `site/js/app.js`: søket.
+- Rim: vokalen i siste trykktunge stavelse og ut; trykksvake endelser skrelles (-e, -er, -else, -het, -lig …), fremmedordsendelser med trykk (-sjon, -ell, -ist …), stum d, eg=ei, ld/nd=ll/nn, sammensatte ord rimer på siste ledd.
+
+## Daglig økt (COO, del av 16-økten)
+1. Les dette dokumentet og `KOMMERSIALISERING.md`.
+2. **Helse:** `gh run list -R neimenhalao/finnord --limit 3` (siste kjøring grønn). Sjekk at forsiden, én ordside (f.eks. `/ord/dag/`) og ett søk virker (PowerShell `Invoke-WebRequest`, eller nettleser).
+3. **Tall (når GoatCounter/Search Console finnes):** sidevisninger i går / 7 dager / måned, mest leste sider, hendelser `sok/*` (hvilke søk folk gjør), henvisere. Search Console: klikk, visninger, indekserte sider, søkeord med mange visninger og lav posisjon. Bare les, ikke endre innstillinger.
+4. **Vekst:** gjør 1–2 punkter fra backloggen (høyest effekt først). Test lokalt på mobil og desktop, publiser.
+5. **Logg:** skriv `rapporter/ÅÅÅÅ-MM-DD.md` (tall, hva som ble gjort, neste steg), oppdater «Status» og backlogg her, commit + push.
+6. **Til COO-rapporten:** 2–3 linjer: tall, hva som ble gjort, hva eieren eventuelt må gjøre (bare konto/betaling/DNS).
+
+## Status
+- **2026-11-27:** MVP bygd og publisert på https://neimenhalao.github.io/finnord/ med NOINDEX. Søk (starter, slutter, inneholder, mønster, av bokstavene, lengde, ordklasse, bøyde former, bokmål/nynorsk), rim, ca. 28 500 ordsider, ca. 900 landingssider, /om/, /personvern/. Testet på mobil (375 px) og desktop. Venter på domene (eieren kjøper finnord.no) og GoatCounter-konto.
+
+## Lansering på finnord.no (gjør i denne rekkefølgen)
+1. Eieren: DNS hos Domeneshop for finnord.no – A-poster `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; AAAA `2606:50c0:8000::153`, `…8001::153`, `…8002::153`, `…8003::153`; `www` CNAME `neimenhalao.github.io.`
+2. Team/COO: `gh api -X PUT repos/neimenhalao/finnord/pages -f cname=finnord.no` og vent på sertifikat (`gh api repos/neimenhalao/finnord/pages` → `https_certificate.state: approved`), deretter `-F https_enforced=true`.
+3. `gh variable set SITE_DOMAIN -b finnord.no -R neimenhalao/finnord`, `gh variable delete NOINDEX -R neimenhalao/finnord`, og `GOATCOUNTER=finnord` når kontoen finnes. Kjør workflow på nytt.
+4. Eieren: Search Console domeneegenskap (TXT-post hos Domeneshop), send inn `https://finnord.no/sitemap.xml`. Opprett GoatCounter-kontoen `finnord`.
+5. Sjekk at IndexNow-jobben gir 200/202, og at `https://finnord.no/ord/blå/` (æøå i adressen) virker.
+
+## Backlogg (vekst, prioritert)
+1. **Lansering på eget domene** (over). Ingenting rangerer før NOINDEX er borte.
+2. **Rim etter uttale** med NB Uttale (CC0 i katalogen): bedre rim enn alle konkurrentene. Krever COO-godkjenning av lisensen. Bygg rimnøkkel fra SAMPA (østnorsk), behold stavemåte-reglene som reserve for ord som mangler.
+3. **Landingssider ut fra faktiske søk:** les `sok/*`-hendelser og Search Console, lag sider bare for mønstre med etterspørsel (f.eks. «ord på 5 bokstaver som starter på s», «ord som slutter på -maske»). Ingen masseproduksjon.
+4. **Sesong:** rim til jul (gave, pakke, nisse, julenek …) og rimsider for konfirmasjon, 17. mai, bursdag og bryllup før april. Egne navsider «Rim til julegaver» med lenker til rimsidene (ingen ferdigskrevne vers).
+5. **Nynorske landingssider** (`/nn/starter-pa/…`) hvis Search Console viser nynorsk etterspørsel.
+6. **Fart og bruk:** service worker som gjør søket brukbart uten nett (PWA), «nylige søk» lokalt, tastatursnarveier, del-lenke for søk.
+7. **Synonymer** fra åpne kilder (f.eks. Norwegian WordNet, sjekk lisens) – «annet ord for» har stort volum, men AI-svar-risiko.
+8. **Utskrift:** utskriftsvennlige ordlister (staveord, ord med dobbel konsonant) – samarbeid med skrivutark.no.
+9. **Kvalitet:** rapporter rare rim/ord fra brukere via GitHub-issues; finjuster `STRESSED`/`UNSTRESSED` i `norsk.js`.
+10. **Wordfeud-modus** bare hvis NSF gir tillatelse (e-post via eieren).

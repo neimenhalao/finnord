@@ -1,0 +1,499 @@
+// Bygger hele nettstedet til dist/ (eller $OUT) fra data/bm.json.gz og data/nn.json.gz.
+import { readFile, writeFile, mkdir, rm, cp } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { searchKey, rhymeKey, tailNorm, syllables } from '../site/js/norsk.js';
+import { esc, entryHTML, factsHTML, wordLinks, dotsFromZ, summary, SHOW_SLOTS } from '../site/js/render.js';
+import { PAGES } from './pages.mjs';
+
+const OUT = process.env.OUT || 'dist';
+const DOMAIN = process.env.SITE_DOMAIN || 'neimenhalao.github.io';
+const BP = process.env.SITE_DOMAIN ? '' : (process.env.BASE_PATH ?? '/finnord');
+const BASE = `https://${DOMAIN}${BP}`;
+const NOINDEX = process.env.NOINDEX === '1';
+const GOAT = process.env.GOATCOUNTER || '';
+const STATIC_MIN = { bm: 1000, nn: 5000 }; // minste antall korpustreff for egen, indekserbar ordside
+const VERSION = createHash('md5').update(String(Date.now())).digest('hex').slice(0, 8);
+const LETTERS = 'abcdefghijklmnopqrstuvwxyzæøå'.split('');
+const CONTENT = new Set(['NOUN', 'VERB', 'ADJ']);
+const SUFFIXY = new Set(['het', 'heit', 'skap', 'dom', 'lig', 'leg', 'else', 'ing', 'ning', 'isk', 'inne', 'ene', 'ende', 'sel', 'nad', 'er', 'en', 'et', 'el', 'e', 'a', 'ar', 'ig']);
+const WCL = { NOUN: 's', VERB: 'v', ADJ: 'a', ADV: 'd', INTJ: 'i' };
+
+const t0 = Date.now();
+await rm(OUT, { recursive: true, force: true });
+await mkdir(OUT, { recursive: true });
+await cp('site', OUT, { recursive: true });
+
+const pages = []; // { path, html, noindex }
+const u = (p) => BP + p;
+const enc = (w) => encodeURIComponent(w);
+const wordPath = (d, w) => `${d === 'nn' ? '/nn' : ''}/ord/${enc(w)}/`;
+const fileFor = (p) => path.join(OUT, decodeURIComponent(p), p.endsWith('/') ? 'index.html' : '');
+
+// ---------- data ----------
+const D = {};
+for (const dict of ['bm', 'nn']) {
+  const raw = JSON.parse(gunzipSync(await readFile(`data/${dict}.json.gz`)));
+  const recs = [];
+  for (const [w, f, entries] of raw.words) {
+    const k = searchKey(w);
+    if (k.length < 2 || !/^[a-zæøå]+$/.test(k)) continue;
+    for (const e of entries) for (const p of e.p) p.f = p.f.filter(([t]) => SHOW_SLOTS.has(t));
+    const c = entries[0].c;
+    recs.push({ w, k, f, z: Math.min(99, Math.round(Math.log10(f + 1) * 10)), c, l: WCL[c] || 'p', e: entries, s: f >= STATIC_MIN[dict] });
+  }
+  const byKey = new Map();
+  for (const r of recs) if (!byKey.has(r.k)) byKey.set(r.k, r);
+  const byWord = new Map(recs.map((r) => [r.w, r]));
+  D[dict] = { dict, recs, byKey, byWord, prepared: raw.prepared };
+}
+console.log(`data: bm ${D.bm.recs.length}, nn ${D.nn.recs.length} ord (${Date.now() - t0} ms)`);
+
+// ---------- rim ----------
+function compoundTail(r, byKey) {
+  const k = r.k;
+  for (let i = 3; i <= k.length - 2; i++) {
+    const Y = k.slice(i); const X = k.slice(0, i);
+    const y = byKey.get(Y);
+    if (!y || !CONTENT.has(y.c) || SUFFIXY.has(Y)) continue;
+    const x = byKey.get(X);
+    if (x && CONTENT.has(x.c) && X.length >= 4) return Y;
+    if (/[se]$/.test(X)) { const x2 = byKey.get(X.slice(0, -1)); if (x2 && CONTENT.has(x2.c) && X.length >= 4) return Y; }
+  }
+  return null;
+}
+for (const d of Object.values(D)) {
+  d.rhymes = new Map();
+  for (const r of d.recs) {
+    let key = rhymeKey(r.w);
+    const tail = compoundTail(r, d.byKey);
+    if (tail) { const tk = rhymeKey(tail); if (tk.length < key.length) key = tk; }
+    r.rk = key;
+    if (!d.rhymes.has(key)) d.rhymes.set(key, []);
+    d.rhymes.get(key).push(r);
+  }
+}
+// Sammensatt = slutter på hele ordet og har et forledd med vokal («romjul», men ikke «skjul»).
+const isCompoundOf = (x, k) => x.length > k.length && x.endsWith(k) && /[aeiouyæøå]/.test(x.slice(0, x.length - k.length));
+function rhymesOf(d, r, limit = Infinity) {
+  const pure = [], comp = [];
+  for (const x of d.rhymes.get(r.rk) || []) {
+    if (x === r) continue;
+    if (isCompoundOf(x.k, r.k)) { if (comp.length < limit) comp.push(x); } else pure.push(x);
+    if (pure.length >= limit && comp.length >= limit) break;
+  }
+  return { pure, comp };
+}
+
+// rimsider for vanlige ord med mange rim
+const RIM_PAGES = new Set();
+{
+  const cand = [];
+  for (const r of D.bm.recs) {
+    if (!CONTENT.has(r.c) || r.k.length < 2) continue;
+    const { pure } = rhymesOf(D.bm, r, 40);
+    if (pure.length >= 8 && pure.filter((x) => x.z >= 25).length >= 4) cand.push(r);
+    if (cand.length >= 700) break;
+  }
+  for (const w of PAGES.mustRhyme) { const r = D.bm.byWord.get(w); if (r && !cand.includes(r)) cand.push(r); }
+  for (const r of cand) RIM_PAGES.add(r.w);
+}
+
+// ---------- prefiks/suffiks-oppslag for ordsider ----------
+for (const d of Object.values(D)) {
+  const staticKeys = new Set(d.recs.filter((r) => r.s).map((r) => r.k));
+  d.starts = new Map(); d.ends = new Map();
+  for (const r of d.recs) {
+    for (let i = 3; i < r.k.length; i++) {
+      const pre = r.k.slice(0, i), suf = r.k.slice(r.k.length - i);
+      if (staticKeys.has(pre)) { const a = d.starts.get(pre) || []; if (a.length < 30) { a.push(r); d.starts.set(pre, a); } }
+      if (staticKeys.has(suf)) { const a = d.ends.get(suf) || []; if (a.length < 30) { a.push(r); d.ends.set(suf, a); } }
+    }
+  }
+  // anagrammer
+  d.ana = new Map();
+  for (const r of d.recs) { const s = [...r.k].sort().join(''); const a = d.ana.get(s) || []; a.push(r); d.ana.set(s, a); }
+}
+
+// ---------- indeksfiler for søket ----------
+const pad = (z) => String(z).padStart(2, '0');
+const line = (r) => `${r.w}\t${pad(r.z)}${r.s ? r.l.toUpperCase() : r.l}`;
+const lenBucket = (n) => Math.min(n, 25);
+for (const d of Object.values(D)) {
+  const dir = path.join(OUT, 'idx', d.dict);
+  await mkdir(dir, { recursive: true });
+  const byLen = new Map(), forms = new Map();
+  for (const r of d.recs) {
+    const b = lenBucket(r.k.length);
+    if (!byLen.has(b)) byLen.set(b, []);
+    byLen.get(b).push(line(r));
+  }
+  const seen = new Set(d.recs.map((r) => r.k));
+  for (const r of d.recs) for (const e of r.e) for (const p of e.p) for (const [, f] of p.f) {
+    const k = searchKey(f);
+    if (seen.has(k) || k.length < 2 || !/^[a-zæøå]+$/.test(k)) continue;
+    seen.add(k);
+    const b = lenBucket(k.length);
+    if (!forms.has(b)) forms.set(b, []);
+    forms.get(b).push(`${f}\t${pad(r.z)}\t${r.w}`);
+  }
+  for (let n = 2; n <= 25; n++) {
+    await writeFile(path.join(dir, `${n}.txt`), (byLen.get(n) || []).join('\n'));
+    await writeFile(path.join(dir, `f${n}.txt`), (forms.get(n) || []).join('\n'));
+  }
+  // rimfiler per siste bokstav
+  const rdir = path.join(OUT, 'rim-idx', d.dict);
+  await mkdir(rdir, { recursive: true });
+  const buckets = new Map();
+  for (const r of d.recs) {
+    const b = tailNorm(r.k).slice(-1);
+    if (!buckets.has(b)) buckets.set(b, []);
+    buckets.get(b).push(`${line(r)}\t${r.rk}`);
+  }
+  for (const [b, lines] of buckets) await writeFile(path.join(rdir, `${b}.txt`), lines.join('\n'));
+  // orddata for /vis/ (dynamisk ordside) per to første bokstaver
+  const wdir = path.join(OUT, 'w', d.dict);
+  await mkdir(wdir, { recursive: true });
+  const shards = new Map();
+  const other = d.dict === 'bm' ? D.nn : D.bm;
+  for (const r of d.recs) {
+    const p = r.k.slice(0, 2);
+    if (!shards.has(p)) shards.set(p, {});
+    const o = other.byWord.get(r.w);
+    shards.get(p)[r.w] = { z: r.z, s: r.s ? 1 : 0, o: o ? (o.s ? 2 : 1) : 0, e: r.e };
+  }
+  for (const [p, obj] of shards) await writeFile(path.join(wdir, `${p}.json`), JSON.stringify(obj));
+}
+console.log(`indekser skrevet (${Date.now() - t0} ms)`);
+
+// ---------- maler ----------
+const urlFor = (d) => (r) => r.s ? u(wordPath(d, r.w)) : u(`/vis/?d=${d}&w=${enc(r.w)}`);
+
+function layout({ title, description, canonical, body, noindex = false, jsonld = null, wide = false, scripts = '' }) {
+  const robots = noindex || NOINDEX;
+  const ld = jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]).map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n') : '';
+  return `<!doctype html>
+<html lang="nb" data-base="${BP}" data-v="${VERSION}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${BASE}${canonical}">
+${robots ? '<meta name="robots" content="noindex">' : ''}
+<meta name="theme-color" content="#14213d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Finnord">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${BASE}${canonical}">
+<meta property="og:image" content="${BASE}/og.png">
+<meta property="og:locale" content="nb_NO">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="${u('/favicon.svg')}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${u('/icon-180.png')}">
+<link rel="manifest" href="${u('/manifest.webmanifest')}">
+<link rel="stylesheet" href="${u('/css/style.css')}?v=${VERSION}">
+${ld}
+${GOAT ? `<script data-goatcounter="https://${GOAT}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>` : ''}
+</head>
+<body>
+<a class="skip" href="#main">Hopp til innholdet</a>
+<header class="top"><div class="wrap">
+<a class="logo" href="${u('/')}" aria-label="Finnord – til forsiden"><span class="tiles" aria-hidden="true"><i>F</i><i>I</i><i>N</i><i>N</i><i class="y">O</i><i class="y">R</i><i class="y">D</i></span></a>
+<nav aria-label="Hovedmeny"><a href="${u('/')}">Ordsøk</a><a href="${u('/rim/')}">Rim</a><a href="${u('/oversikt/')}">Oversikt</a><a href="${u('/om/')}">Om</a></nav>
+</div></header>
+<main id="main" class="wrap${wide ? ' wide' : ''}">
+${body}
+</main>
+<footer class="foot"><div class="wrap">
+<p><b>Finnord</b> – raske ordlister for kryssord, rim og ordspill på bokmål og nynorsk.</p>
+<p class="credit">Ord og bøyning: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-5/">Norsk ordbank</a> (Språkbanken) via Bokmålsordboka og Nynorskordboka (UiB og Språkrådet, <a href="https://ordbokene.no">ordbøkene.no</a>), <a href="https://creativecommons.org/licenses/by/4.0/deed.no" rel="license">CC BY 4.0</a>. Vanlighet: N-gram fra Språkbanken (CC0). Vi har forkortet forklaringene og laget ordlistene selv.</p>
+<p><a href="${u('/om/')}">Om Finnord</a> · <a href="${u('/personvern/')}">Personvern</a> · <a href="${u('/oversikt/')}">Alle ordlister</a></p>
+</div></footer>
+<script type="module" src="${u('/js/app.js')}?v=${VERSION}"></script>
+${scripts}
+</body>
+</html>`;
+}
+
+const MODES = [
+  ['starter', 'Starter på'], ['slutter', 'Slutter på'], ['inneholder', 'Inneholder'],
+  ['monster', 'Mønster'], ['bokstaver', 'Av bokstavene'], ['rim', 'Rim'],
+];
+function searchForm({ m = 'starter', q = '', n = '', autorun = false, label = 'Søk etter ord' } = {}) {
+  return `<form id="sok" class="search" role="search" data-m="${m}" data-q="${esc(q)}" data-n="${n}"${autorun ? ' data-autorun="1"' : ''} autocomplete="off">
+<label for="q" class="vh">${esc(label)}</label>
+<div class="qrow"><input id="q" name="q" type="search" value="${esc(q)}" placeholder="Skriv bokstaver, f.eks. ${m === 'rim' ? 'dag' : m === 'monster' ? '??k?e' : 'sk'}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="40"><button type="submit" class="go" aria-label="Søk">Søk</button></div>
+<fieldset class="modes"><legend class="vh">Søketype</legend>
+${MODES.map(([v, t]) => `<label><input type="radio" name="m" value="${v}"${v === m ? ' checked' : ''}><span>${t}</span></label>`).join('')}
+</fieldset>
+<p class="hint" id="hint"></p>
+<details class="filters"><summary>Filtre og innstillinger</summary>
+<div class="frow">
+<label>Lengde <select name="n" id="n"><option value="">Alle</option>${Array.from({ length: 19 }, (_, i) => i + 2).map((x) => `<option value="${x}"${String(x) === String(n) ? ' selected' : ''}>${x} bokstaver</option>`).join('')}</select></label>
+<label>Ordklasse <select name="wc" id="wc"><option value="">Alle</option><option value="s">Substantiv</option><option value="v">Verb</option><option value="a">Adjektiv</option><option value="d">Adverb</option></select></label>
+<label>Sortering <select name="o" id="o"><option value="">Vanligst først</option><option value="a">Alfabetisk</option></select></label>
+</div>
+<div class="frow">
+<span class="seg" role="radiogroup" aria-label="Skriftspråk"><label><input type="radio" name="d" value="bm" checked><span>Bokmål</span></label><label><input type="radio" name="d" value="nn"><span>Nynorsk</span></label></span>
+<label class="chk"><input type="checkbox" name="bf" id="bf"> Ta med bøyde former (dager, gikk …)</label>
+</div>
+</details>
+</form>
+<div id="resultat" class="results" aria-live="polite"></div>`;
+}
+
+const crumbs = (items) => ({
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: BASE + p })),
+});
+const crumbHTML = (items) => `<nav class="crumbs" aria-label="Brødsmuler">${items.map(([n, p], i) => i < items.length - 1 ? `<a href="${u(p)}">${esc(n)}</a>` : `<span>${esc(n)}</span>`).join(' <span aria-hidden="true">›</span> ')}</nav>`;
+
+function groupedLists(recs, { groupBy, label, perGroup = 40, dict = 'bm' }) {
+  const groups = new Map();
+  for (const r of recs) { const g = groupBy(r); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
+  const keys = [...groups.keys()].sort((a, b) => (typeof a === 'number' ? a - b : String(a).localeCompare(String(b), 'nb')));
+  return keys.map((g) => {
+    const all = groups.get(g); const shown = all.slice(0, perGroup);
+    return `<section class="group"><h3>${esc(label(g))} <span class="cnt">${all.length.toLocaleString('nb-NO')}</span></h3>${wordLinks(shown, urlFor(dict))}${all.length > perGroup ? `<p class="more">+ ${(all.length - perGroup).toLocaleString('nb-NO')} til i søket over</p>` : ''}</section>`;
+  }).join('\n');
+}
+
+// ---------- ordsider ----------
+let wordPages = 0;
+for (const d of Object.values(D)) {
+  const other = d.dict === 'bm' ? D.nn : D.bm;
+  for (const r of d.recs) {
+    if (!r.s) continue;
+    const p = wordPath(d.dict, r.w);
+    const { pure, comp } = rhymesOf(d, r, 30);
+    const starts = (d.starts.get(r.k) || []).filter((x) => x !== r).slice(0, 24);
+    const ends = (d.ends.get(r.k) || []).filter((x) => x !== r).slice(0, 24);
+    const ana = (d.ana.get([...r.k].sort().join('')) || []).filter((x) => x !== r).slice(0, 12);
+    const o = other.byWord.get(r.w);
+    const lang = d.dict === 'nn' ? 'nynorsk' : 'bokmål';
+    const first = r.e[0];
+    const sum = summary(first, d.dict);
+    const def = first.d?.[0];
+    const rimPage = d.dict === 'bm' && RIM_PAGES.has(r.w);
+    const body = `${crumbHTML([['Forsiden', '/'], [`Ord på ${r.w[0].toUpperCase()}`, `/starter-pa/${enc(r.k[0])}/`], [r.w, p]])}
+<h1 class="word">${esc(r.w)}</h1>
+${factsHTML(r.w, r.z, dotsFromZ(r.z), d.dict)}
+${r.e.map((e, i) => entryHTML(e, d.dict, r.w, r.e.length > 1 ? i + 1 : 0)).join('\n')}
+${pure.length ? `<section class="rel"><h2>Rim på ${esc(r.w)}</h2>${wordLinks(pure.slice(0, 30), urlFor(d.dict))}<p class="more"><a href="${rimPage ? u(`/rim/${enc(r.w)}/`) : u(`/?m=rim&q=${enc(r.w)}${d.dict === 'nn' ? '&d=nn' : ''}`)}">Alle rim på «${esc(r.w)}» →</a></p></section>` : ''}
+${ends.length ? `<section class="rel"><h2>Ord som slutter på «${esc(r.w)}»</h2>${wordLinks(ends, urlFor(d.dict))}</section>` : ''}
+${starts.length ? `<section class="rel"><h2>Ord som starter på «${esc(r.w)}»</h2>${wordLinks(starts, urlFor(d.dict))}</section>` : ''}
+${ana.length ? `<section class="rel"><h2>Ord med de samme bokstavene</h2>${wordLinks(ana, urlFor(d.dict))}</section>` : ''}
+${o ? `<p class="other">Se også <a href="${o.s ? u(wordPath(other.dict, o.w)) : u(`/vis/?d=${other.dict}&w=${enc(o.w)}`)}">${esc(o.w)} på ${other.dict === 'nn' ? 'nynorsk' : 'bokmål'}</a>.</p>` : ''}
+<p class="tools">Finn flere ord: <a href="${u(`/?m=starter&q=${enc(r.k)}`)}">starter på ${esc(r.k)}</a> · <a href="${u(`/?m=slutter&q=${enc(r.k)}`)}">slutter på ${esc(r.k)}</a> · <a href="${u(`/?m=bokstaver&q=${enc(r.k)}`)}">ord av bokstavene</a></p>`;
+    const desc = `${r.w} (${lang}): ${[sum, def].filter(Boolean).join('. ')}`.slice(0, 155);
+    pages.push({
+      path: p,
+      html: layout({
+        title: `${r.w} – bøyning, betydning og rim | Finnord`,
+        description: desc,
+        canonical: p, body,
+        jsonld: [crumbs([['Forsiden', '/'], [r.w, p]]), { '@context': 'https://schema.org', '@type': 'DefinedTerm', name: r.w, description: def || sum || r.w, inLanguage: d.dict === 'nn' ? 'nn' : 'nb', inDefinedTermSet: { '@type': 'DefinedTermSet', name: d.dict === 'nn' ? 'Nynorskordboka' : 'Bokmålsordboka', url: 'https://ordbokene.no' } }],
+      }),
+    });
+    wordPages++;
+  }
+}
+
+// ---------- landingssider ----------
+const bm = D.bm;
+const lenLabel = (n) => `${n} bokstaver`;
+const firstLetterLabel = (c) => c.toUpperCase();
+const hub = { start: [], end: [], inc: [], len: [], rim: [] };
+
+function landing({ p, title, h1, intro, desc, recs, groupBy, label, perGroup, form, extra = '', crumb }) {
+  const body = `${crumbHTML([['Forsiden', '/'], ...(crumb ? [crumb] : []), [h1, p]])}
+<h1>${esc(h1)}</h1>
+<p class="lead">${intro}</p>
+${searchForm(form)}
+<h2 class="listh">${recs.length.toLocaleString('nb-NO')} ord – de vanligste først</h2>
+${groupedLists(recs, { groupBy, label, perGroup })}
+${extra}`;
+  pages.push({
+    path: p, html: layout({
+      title, description: desc, canonical: p, body, wide: true,
+      jsonld: crumbs([['Forsiden', '/'], ...(crumb ? [crumb] : []), [h1, p]]),
+    }),
+  });
+}
+
+const N = (n) => n.toLocaleString('nb-NO');
+for (const c of LETTERS) {
+  const recs = bm.recs.filter((r) => r.k.startsWith(c));
+  if (!recs.length) continue;
+  const C = c.toUpperCase();
+  const note = PAGES.startNotes[c] ? ` ${PAGES.startNotes[c]}` : '';
+  landing({
+    p: `/starter-pa/${enc(c)}/`, title: `Ord som starter på ${C} – ${N(recs.length)} ord | Finnord`, h1: `Ord som starter på ${C}`,
+    desc: `Liste over ${N(recs.length)} norske ord som starter på ${C}, sortert etter lengde og hvor vanlige de er. Med bøyning, rim og kryssordsøk.`,
+    intro: `Her er norske ord som starter på ${C}, sortert etter lengde. De vanligste ordene står først i hver gruppe.${note} Bruk søket for å se alle ordene eller velge lengde.`,
+    recs, groupBy: (r) => Math.min(r.k.length, 15), label: (n) => n === 15 ? '15 bokstaver eller flere' : lenLabel(n), perGroup: 36,
+    form: { m: 'starter', q: c }, crumb: ['Oversikt', '/oversikt/'],
+  });
+  hub.start.push([C, `/starter-pa/${enc(c)}/`]);
+}
+for (const s of [...LETTERS, ...PAGES.suffixes.map((x) => x[0])]) {
+  const recs = bm.recs.filter((r) => r.k.endsWith(s) && r.k !== s);
+  if (recs.length < 10) continue;
+  const S = s.length === 1 ? s.toUpperCase() : `-${s}`;
+  const note = (PAGES.suffixes.find((x) => x[0] === s) || [])[1] || PAGES.endNotes[s] || '';
+  landing({
+    p: `/slutter-pa/${enc(s)}/`, title: `Ord som slutter på ${S} – ${N(recs.length)} ord | Finnord`, h1: `Ord som slutter på ${S}`,
+    desc: `${N(recs.length)} norske ord som slutter på ${S}, sortert etter lengde og vanlighet. Finn rim, kryssordord og bøyning.`,
+    intro: `Her er norske ord som slutter på ${S}, sortert etter lengde. De vanligste ordene står først.${note ? ` ${note}` : ''} Bruk søket for å se alle eller filtrere på lengde og ordklasse.`,
+    recs, groupBy: (r) => Math.min(r.k.length, 15), label: (n) => n === 15 ? '15 bokstaver eller flere' : lenLabel(n), perGroup: 36,
+    form: { m: 'slutter', q: s }, crumb: ['Oversikt', '/oversikt/'],
+  });
+  hub.end.push([S, `/slutter-pa/${enc(s)}/`]);
+}
+for (const [c, note] of PAGES.contains) {
+  const recs = bm.recs.filter((r) => r.k.includes(c));
+  const C = c.toUpperCase();
+  landing({
+    p: `/inneholder/${enc(c)}/`, title: `Ord med ${C} – ${N(recs.length)} norske ord som inneholder ${C} | Finnord`, h1: `Ord med ${C}`,
+    desc: `${N(recs.length)} norske ord som inneholder bokstaven ${C}, sortert etter lengde og vanlighet. Nyttig i kryssord og ordspill.`,
+    intro: `Her er norske ord som inneholder bokstaven ${C}. ${note} De vanligste ordene står først i hver gruppe.`,
+    recs, groupBy: (r) => Math.min(r.k.length, 15), label: (n) => n === 15 ? '15 bokstaver eller flere' : lenLabel(n), perGroup: 36,
+    form: { m: 'inneholder', q: c }, crumb: ['Oversikt', '/oversikt/'],
+  });
+  hub.inc.push([`Ord med ${C}`, `/inneholder/${enc(c)}/`]);
+}
+for (let n = 2; n <= 15; n++) {
+  const recs = bm.recs.filter((r) => r.k.length === n);
+  landing({
+    p: `/bokstaver/${n}/`, title: `Ord på ${n} bokstaver – ${N(recs.length)} norske ord | Finnord`, h1: `Ord på ${n} bokstaver`,
+    desc: `${N(recs.length)} norske ord på ${n} bokstaver, ordnet etter forbokstav og vanlighet. Bruk mønstersøk for kryssord, f.eks. ${'?'.repeat(n - 1)}e.`,
+    intro: `Her er norske ord med nøyaktig ${n} bokstaver, ordnet etter forbokstav. De vanligste står først. Kjenner du noen av bokstavene, kan du skrive et mønster i søket, for eksempel <code>${'?'.repeat(Math.max(0, n - 2))}${n > 2 ? 'er' : 'e'}</code>, der ? står for en ukjent bokstav.`,
+    recs, groupBy: (r) => r.k[0], label: firstLetterLabel, perGroup: n <= 3 ? 80 : 24,
+    form: { m: 'monster', q: '?'.repeat(n), n }, crumb: ['Oversikt', '/oversikt/'],
+  });
+  hub.len.push([`${n} bokstaver`, `/bokstaver/${n}/`]);
+}
+
+for (const w of RIM_PAGES) {
+  const r = bm.byWord.get(w);
+  const { pure, comp } = rhymesOf(bm, r);
+  const p = `/rim/${enc(w)}/`;
+  const bySyl = groupedLists(pure, { groupBy: (x) => Math.min(syllables(x.w), 4), label: (n) => n === 4 ? '4 stavelser eller flere' : n === 1 ? '1 stavelse' : `${n} stavelser`, perGroup: 60 });
+  const extra = comp.length ? `<h2 class="listh">Sammensatte ord som slutter på «${esc(w)}»</h2>${wordLinks(comp.slice(0, 60), urlFor('bm'))}` : '';
+  const body = `${crumbHTML([['Forsiden', '/'], ['Rim', '/rim/'], [`Rim på ${w}`, p]])}
+<h1>Rim på ${esc(w)}</h1>
+<p class="lead">Ord som rimer på «${esc(w)}», sortert etter antall stavelser. De vanligste ordene står først. Rimene er funnet ut fra stavemåten med enkle uttaleregler, så les dem gjerne høyt før du bruker dem i et vers.</p>
+${searchForm({ m: 'rim', q: w })}
+<h2 class="listh">${N(pure.length)} rim på «${esc(w)}»</h2>
+${bySyl || '<p>Vi fant ingen rene rim. Prøv søket over.</p>'}
+${extra}
+<p class="other"><a href="${u(wordPath('bm', w))}">Bøyning og betydning av «${esc(w)}»</a></p>`;
+  pages.push({
+    path: p, html: layout({
+      title: `Rim på ${w} – ${N(pure.length)} ord som rimer på ${w} | Finnord`,
+      description: `Ord som rimer på ${w}: ${pure.slice(0, 8).map((x) => x.w).join(', ')} og ${N(Math.max(0, pure.length - 8))} til. Sortert etter stavelser og vanlighet.`,
+      canonical: p, body, wide: true, jsonld: crumbs([['Forsiden', '/'], ['Rim', '/rim/'], [`Rim på ${w}`, p]]),
+    }),
+  });
+  hub.rim.push([w, p]);
+}
+const linkList = (items, cls = 'chips') => `<ul class="${cls}">${items.map(([t, p]) => `<li><a href="${u(p)}">${esc(t)}</a></li>`).join('')}</ul>`;
+const topRim = [...RIM_PAGES].slice(0, 400).sort((a, b) => a.localeCompare(b, 'nb'));
+
+// rim-hub
+pages.push({
+  path: '/rim/', html: layout({
+    title: 'Rimordbok – finn ord som rimer | Finnord', canonical: '/rim/', wide: true,
+    description: 'Gratis norsk rimordbok. Skriv et ord og få rim sortert etter stavelser og hvor vanlige ordene er. Til vers, kort, sanger og julegaverim.',
+    body: `${crumbHTML([['Forsiden', '/'], ['Rim', '/rim/']])}
+<h1>Finn ord som rimer</h1>
+<p class="lead">Skriv et ord, så finner vi ord som rimer på det, sortert etter stavelser og hvor vanlige de er. Fint til julegaverim, bursdagsvers, kort og sanger.</p>
+${searchForm({ m: 'rim', q: '' })}
+<h2 class="listh">Populære rim</h2>
+${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}
+<p class="note">Rimene er funnet ut fra stavemåten med enkle uttaleregler (for eksempel at «meg» rimer på «vei» og «god» på «tro»). Ord som skrives likt, men uttales ulikt, kan derfor dukke opp. Les rimet høyt før du bruker det.</p>`,
+  }),
+});
+
+// oversikt
+pages.push({
+  path: '/oversikt/', html: layout({
+    title: 'Alle ordlister – starter på, slutter på, lengde og rim | Finnord', canonical: '/oversikt/', wide: true,
+    description: 'Oversikt over alle ordlistene på Finnord: ord som starter eller slutter på en bokstav, ord med C, Q, W, X og Z, ord på 2–15 bokstaver og rim.',
+    body: `${crumbHTML([['Forsiden', '/'], ['Oversikt', '/oversikt/']])}
+<h1>Alle ordlister</h1>
+<h2>Ord som starter på</h2>${linkList(hub.start, 'chips letters')}
+<h2>Ord som slutter på</h2>${linkList(hub.end, 'chips letters')}
+<h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
+<h2>Ord etter lengde</h2>${linkList(hub.len)}
+<h2>Rim</h2>${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}`,
+  }),
+});
+
+// forside
+const popular = PAGES.mustRhyme.slice(0, 14).filter((w) => RIM_PAGES.has(w));
+pages.push({
+  path: '/', html: layout({
+    title: 'Finnord – kryssordhjelp, rim og ord som starter eller slutter på …',
+    description: 'Finn norske ord raskt: ord som starter på, slutter på eller inneholder bokstaver, kryssordmønster (??k?e), ord av bokstavene og rim. Bokmål og nynorsk, med bøyning.',
+    canonical: '/', wide: true,
+    jsonld: [
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Finnord', url: BASE + '/', inLanguage: 'nb', potentialAction: { '@type': 'SearchAction', target: `${BASE}/?m=starter&q={search_term_string}`, 'query-input': 'required name=search_term_string' } },
+      { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Finnord', url: BASE + '/', applicationCategory: 'ReferenceApplication', operatingSystem: 'Alle', inLanguage: 'nb', offers: { '@type': 'Offer', price: '0', priceCurrency: 'NOK' } },
+    ],
+    body: `<h1 class="home">Finn ord – raskt</h1>
+<p class="lead">Kryssordhjelp, rim og ordlister på bokmål og nynorsk. Skriv bokstavene du har, og velg hva du leter etter.</p>
+${searchForm({ m: 'starter', q: '', autorun: true })}
+<section class="hubs" id="hubs">
+<h2>Ord som starter på</h2>${linkList(hub.start, 'chips letters')}
+<h2>Ord som slutter på</h2>${linkList(hub.end.filter(([t]) => t.startsWith('-')), 'chips')}
+<h2>Ord på … bokstaver</h2>${linkList(hub.len.map(([t, p]) => [t.replace(' bokstaver', ''), p]), 'chips letters')}
+<h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
+<h2>Populære rim</h2>${linkList(popular.map((w) => [`rim på ${w}`, `/rim/${enc(w)}/`]))}
+<h2>Slik bruker du Finnord</h2>
+<dl class="how">
+<dt>Kryssord</dt><dd>Velg <b>Mønster</b> og skriv ? for bokstaver du ikke vet: <code>??k?e</code> gir ord på fem bokstaver med k som tredje og e som femte bokstav. * står for flere bokstaver: <code>sol*</code>.</dd>
+<dt>Ord av bokstavene</dt><dd>Skriv bokstavene du har, for eksempel <code>atsrel</code>. Du får alle ord som kan lages av dem, de lengste først. ? er joker.</dd>
+<dt>Rim</dt><dd>Skriv et ord og få rim sortert etter stavelser, for eksempel <a href="${u('/rim/jul/')}">rim på jul</a>.</dd>
+<dt>Ordsider</dt><dd>Trykk på et ord for å se bøyning, kort forklaring og rim.</dd>
+</dl>
+</section>`,
+  }),
+});
+
+// statiske tekstsider
+for (const sp of PAGES.textPages({ u, prepared: D.bm.prepared, counts: { bm: D.bm.recs.length, nn: D.nn.recs.length, words: wordPages, rim: RIM_PAGES.size } })) {
+  pages.push({ path: sp.path, noindex: sp.noindex, html: layout({ ...sp, canonical: sp.path, body: sp.body }) });
+}
+// dynamisk ordside og 404
+pages.push({ path: '/vis/', noindex: true, html: layout({ title: 'Ord | Finnord', description: 'Bøyning, forklaring og rim.', canonical: '/vis/', noindex: true, body: `<div id="vis" class="vis"><p class="loading">Henter ordet …</p></div>` }) });
+const html404 = layout({ title: 'Fant ikke siden | Finnord', description: 'Siden finnes ikke.', canonical: '/404.html', noindex: true, body: `<h1>Fant ikke siden</h1><p class="lead">Kanskje ordet ikke har egen side ennå. Prøv søket:</p>${searchForm({ m: 'starter' })}` });
+
+// ---------- skriv ----------
+const manifest = {};
+for (const pg of pages) {
+  const f = fileFor(pg.path);
+  await mkdir(path.dirname(f), { recursive: true });
+  await writeFile(f, pg.html);
+  if (!pg.noindex) manifest[pg.path] = createHash('md5').update(pg.html.replace(/data-v="[^"]+"|\?v=[0-9a-f]+/g, '')).digest('hex').slice(0, 10);
+}
+await writeFile(path.join(OUT, '404.html'), html404);
+await writeFile(path.join(OUT, 'manifest.json'), JSON.stringify(manifest));
+
+// sitemaps (maks 40 000 adresser per fil)
+const urls = Object.keys(manifest);
+const today = new Date().toISOString().slice(0, 10);
+const chunks = [];
+for (let i = 0; i < urls.length; i += 40000) chunks.push(urls.slice(i, i + 40000));
+for (const [i, ch] of chunks.entries()) {
+  await writeFile(path.join(OUT, `sitemap-${i + 1}.xml`), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ch.map((p) => `<url><loc>${BASE}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+}
+await writeFile(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${chunks.map((_, i) => `<sitemap><loc>${BASE}/sitemap-${i + 1}.xml</loc><lastmod>${today}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
+await writeFile(path.join(OUT, 'robots.txt'), NOINDEX ? 'User-agent: *\nAllow: /\n' : `User-agent: *\nAllow: /\nDisallow: /vis/\n\nSitemap: ${BASE}/sitemap.xml\n`);
+if (process.env.SITE_DOMAIN && !BP) await writeFile(path.join(OUT, 'CNAME'), DOMAIN + '\n');
+await writeFile(path.join(OUT, '.nojekyll'), '');
+
+console.log(`ferdig: ${pages.length} sider (${wordPages} ordsider, ${RIM_PAGES.size} rimsider) på ${((Date.now() - t0) / 1000).toFixed(1)} s → ${OUT} (${BASE}${NOINDEX ? ', noindex' : ''})`);
