@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "fetch-data": "node tools/fetch-data.mjs",
-    "prepare-data": "node tools/prepare.mjs",
+    "prepare-data": "node tools/prepare.mjs && node tools/prepare-uttale.mjs",
     "build": "node tools/build.mjs",
     "serve": "node tools/serve.mjs"
   }

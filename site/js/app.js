@@ -172,23 +172,30 @@ function groupHTML(title, list, st, mark) {
 ${list.length > SHOW ? `<button type="button" class="showall" data-g="${id}">Vis alle ${list.length.toLocaleString('nb-NO')}</button>` : ''}</section>`;
 }
 
-async function rhymeLines(d, word) {
-  const b = tailNorm(searchKey(word)).slice(-1);
-  return shard(`/rim-idx/${d}/${enc(b)}.txt`, parseLemma);
-}
+// Rimfiler: s-<siste bokstav>.txt = «ord, vanlighet, stavemåte-nøkkel, uttale-nøkkel»,
+// p-<siste fonem>.txt = «ord, vanlighet, uttale-nøkkel» (NB Uttale).
+const parseS = (line) => { const r = parseLemma(line); r.sk = r.rk; r.pk = line.split('\t')[3] || ''; return r; };
+const parseP = (line) => { const r = parseLemma(line); r.pk = r.rk; return r; };
 async function rhymes(d, word) {
   const qk = searchKey(word);
-  const recs = await rhymeLines(d, word);
+  const recs = await shard(`/rim-idx/${d}/s-${enc(tailNorm(qk).slice(-1))}.txt`, parseS);
   const self = recs.find((r) => r.k === qk);
-  const key = self ? self.rk : rhymeKey(word);
-  const all = recs.filter((r) => r.rk === key && r.k !== qk);
+  const key = self ? self.sk : rhymeKey(word);
+  let all;
+  if (self && self.pk) {
+    const P = await shard(`/rim-idx/${d}/p-${enc(self.pk.split(' ').pop())}.txt`, parseP);
+    all = [...P.filter((r) => r.pk === self.pk), ...recs.filter((r) => !r.pk && r.sk === key)]
+      .filter((r) => r.k !== qk).sort((a, b) => b.z - a.z);
+  } else {
+    all = recs.filter((r) => r.sk === key && r.k !== qk);
+  }
   const isComp = (r) => r.k.endsWith(qk) && /[aeiouyæøå]/.test(r.k.slice(0, r.k.length - qk.length));
   const pure = all.filter((r) => !isComp(r));
   const comp = all.filter(isComp);
   let near = [];
   if (pure.length < 12 && qk.length >= 3) {
     const tail = qk.slice(-3);
-    near = recs.filter((r) => r.k.endsWith(tail) && r.rk !== key && r.k !== qk).slice(0, 120);
+    near = recs.filter((r) => r.k.endsWith(tail) && !all.includes(r) && r.k !== qk).slice(0, 120);
   }
   return { self, key, pure, comp, near };
 }

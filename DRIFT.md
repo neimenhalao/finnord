@@ -23,12 +23,12 @@ Hukommelsen mellom øktene. Les den før hver økt og hold den oppdatert. Mandat
 |---|---|---|---|
 | Ord, bøyning, forklaring | ord.uib.no/bm/fil og /nn/fil `article.json.gz` (Bokmålsordboka/Nynorskordboka, bøyning fra Norsk ordbank) | CC BY 4.0 (UiB-lisensside 09.04.2026, lest via arkivkopi; gjelder også API og nedlasting) | Kreditering i bunntekst, på hver ordside og på /om/. Forklaringene er forkortet (står oppgitt). |
 | Vanlighet | Språkbanken N-gram bokmål (sbr-12) og nynorsk (sbr-8), `1gram_*_f1_freq.zip` | CC0 | Sum av treff for grunnform + bøyde former som bare hører til ordet. Nynorsk skalert ×19,6. |
-| Ikke brukt | NB Uttale (sbr-79) | Står som **CC0** i ressurskatalogen per 2026-11-27 | Kan gi rim etter uttale. Avventer COO-godkjenning (briefen sa «ikke bruk»). |
+| Rim etter uttale | NB Uttale (sbr-79), `nb_uttale_leksika.zip`, fil `e_spoken_pronunciation_lexicon.csv` (østnorsk) | **CC0** (ressurskatalogen, bekreftet av COO 2026-11-27) | `tools/prepare-uttale.mjs` → `data/uttale.json.gz` (0,8 MB, ord → rimnøkkel). Dekker 80 % av bokmålsordene og 56 % av nynorskordene. Kreditert i bunntekst og på /om/. |
 | Ikke brukt | NSF-ordlista (Wordfeud) | Krever tillatelse | Ingen Wordfeud-modus. |
 
 Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til git-historikken):
-1. `node tools/fetch-data.mjs` (fra PowerShell hvis Bash ikke når nettet). Henter 6 filer, ca. 55 MB, til `data/raw/` (ikke i git).
-2. `node tools/prepare.mjs` → `data/bm.json.gz`, `data/nn.json.gz`.
+1. `node tools/fetch-data.mjs` (fra PowerShell hvis Bash ikke når nettet). Henter 7 filer, ca. 220 MB, til `data/raw/` (ikke i git).
+2. `node tools/prepare.mjs` → `data/bm.json.gz`, `data/nn.json.gz`, og `node tools/prepare-uttale.mjs` → `data/uttale.json.gz`.
 3. Bygg lokalt, stikkprøv noen ordsider, commit + push.
 
 ## Hvordan siden er bygd
@@ -36,10 +36,12 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
   - **Ordsider** (`/ord/<ord>/`, `/nn/ord/<ord>/`) for vanlige ord: bokmål med minst 1 000 korpustreff, nynorsk med minst 5 000 (`STATIC_MIN`). Bøyning, kort forklaring, rim, ord som starter/slutter på ordet, anagrammer.
   - **Sjeldne ord** har ingen egen side; de vises på `/vis/?d=bm&w=<ord>` (noindex, lastes fra `w/<dict>/<2 bokstaver>.json`).
   - **Landingssider:** `/starter-pa/<x>/` (a–å), `/slutter-pa/<x>/` (bokstaver + 18 endelser), `/inneholder/<c|q|w|x|z>/`, `/bokstaver/<2–15>/`, `/rim/<ord>/` (ca. 700 vanlige ord med mange rim + faste høytidsord i `PAGES.mustRhyme`), `/rim/`, `/oversikt/`.
-  - **Søkeindekser:** `idx/<dict>/<lengde>.txt` (grunnformer, sortert etter vanlighet), `idx/<dict>/f<lengde>.txt` (bøyde former), `rim-idx/<dict>/<siste bokstav>.txt` (rimnøkler).
+  - **Søkeindekser:** `idx/<dict>/<lengde>.txt` (grunnformer, sortert etter vanlighet), `idx/<dict>/f<lengde>.txt` (bøyde former), `rim-idx/<dict>/s-<siste bokstav>.txt` (alle ord med stavemåte- og uttalenøkkel) og `rim-idx/<dict>/p-<siste fonem>.txt` (ord med uttalenøkkel).
 - `site/js/norsk.js`: søkenøkkel, rimnøkkel (regelbasert etter stavemåte), mønster og «av bokstavene». Brukes både i bygget og i nettleseren.
 - `site/js/render.js`: felles mal for ordsider (statisk og /vis/). `site/js/app.js`: søket.
-- Rim: vokalen i siste trykktunge stavelse og ut; trykksvake endelser skrelles (-e, -er, -else, -het, -lig …), fremmedordsendelser med trykk (-sjon, -ell, -ist …), stum d, eg=ei, ld/nd=ll/nn, sammensatte ord rimer på siste ledd.
+- **Rim etter uttale (standard):** rimnøkkelen er fonemene (Nofabet) fra vokalen med siste trykk (hovedtrykk 1/2 eller bitrykk 3) og ut ordet, fra NB Uttale (østnorsk). Rim på et ord = ord med samme uttalenøkkel + ord uten uttale som har samme stavemåte-nøkkel. Sammensatte ord uten egen uttale arver uttalen til siste ledd.
+- **Rim etter stavemåte (reserve)** for ord som mangler i NB Uttale og for ord brukeren skriver som ikke finnes i ordlista: vokalen i siste trykktunge stavelse og ut; trykksvake endelser skrelles (-e, -er, -else, -het, -lig …), fremmedordsendelser med trykk (-sjon, -ell, -ist …), stum d, eg=ei, ld/nd=ll/nn, sammensatte ord rimer på siste ledd.
+- Kjent svakhet: der NB Uttale har flere uttaler, bruker vi den første (f.eks. «glad» med d). Bitrykk gjør at «kjærlighet» rimer på «het» og «vet».
 
 ## Daglig økt (COO, del av 16-økten)
 1. Les dette dokumentet og `KOMMERSIALISERING.md`.
@@ -51,6 +53,7 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 
 ## Status
 - **2026-11-27:** MVP bygd og publisert på https://neimenhalao.github.io/finnord/ med NOINDEX. Søk (starter, slutter, inneholder, mønster, av bokstavene, lengde, ordklasse, bøyde former, bokmål/nynorsk), rim, 28 531 ordsider (bokmål + nynorsk), 724 rimsider, 93 landingssider (starter på, slutter på, ord med C/Q/W/X/Z, ord på 2–15 bokstaver), /rim/, /oversikt/, /om/, /personvern/. Testet live på mobil (375 px) og desktop: full søkeindeks er 521 kB (gzip) og lastes på ca. 0,2 s; mønstersøk laster én fil. CI-bygg 13 s, publisering ca. 2 min. Venter på domene (eieren kjøper finnord.no) og GoatCounter-konto.
+- **2026-11-27 (senere):** Rim etter uttale fra NB Uttale (CC0) er standard; stavemåte er reserve. Kreditering oppdatert i bunntekst og på /om/. Fortsatt NOINDEX.
 - Repo-variabler: bare `NOINDEX=1` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
 
 ## Lansering på finnord.no (gjør i denne rekkefølgen)
@@ -62,7 +65,7 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 
 ## Backlogg (vekst, prioritert)
 1. **Lansering på eget domene** (over). Ingenting rangerer før NOINDEX er borte.
-2. **Rim etter uttale** med NB Uttale (CC0 i katalogen): bedre rim enn alle konkurrentene. Krever COO-godkjenning av lisensen. Bygg rimnøkkel fra SAMPA (østnorsk), behold stavemåte-reglene som reserve for ord som mangler.
+2. ~~Rim etter uttale med NB Uttale~~ (gjort 2026-11-27). Videre: velg den vanligste uttalen når det finnes flere, vurder valg av dialekt (vestnorsk, trøndersk, nordnorsk finnes i NB Uttale), og nynorske uttaler for ord som bare finnes på nynorsk.
 3. **Landingssider ut fra faktiske søk:** les `sok/*`-hendelser og Search Console, lag sider bare for mønstre med etterspørsel (f.eks. «ord på 5 bokstaver som starter på s», «ord som slutter på -maske»). Ingen masseproduksjon.
 4. **Sesong:** rim til jul (gave, pakke, nisse, julenek …) og rimsider for konfirmasjon, 17. mai, bursdag og bryllup før april. Egne navsider «Rim til julegaver» med lenker til rimsidene (ingen ferdigskrevne vers).
 5. **Nynorske landingssider** (`/nn/starter-pa/…`) hvis Search Console viser nynorsk etterspørsel.

@@ -70,12 +70,14 @@ export const PAGES = {
 <ul>
 <li><b>Ordliste og bøyning:</b> Norsk ordbank (Språkbanken ved Nasjonalbiblioteket, UiB og Språkrådet), <a href="https://creativecommons.org/licenses/by/4.0/deed.no">CC BY 4.0</a>. Vi henter ordbanken slik den brukes i Bokmålsordboka og Nynorskordboka.</li>
 <li><b>Forklaringer:</b> Bokmålsordboka / Nynorskordboka, Universitetet i Bergen og Språkrådet, <a href="https://ordbokene.no">ordbøkene.no</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.no">CC BY 4.0</a>. Vi viser bare de første betydningene, og vi har forkortet lange forklaringer. Hele artikkelen finner du på ordbøkene.no.</li>
+<li><b>Uttale og rim:</b> NB Uttale, Språkbanken ved Nasjonalbiblioteket, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.no">CC0</a>. Vi bruker den østnorske uttalen.</li>
 <li><b>Vanlighet:</b> N-gram for bokmål og nynorsk fra Språkbanken (Norsk aviskorpus og NST), <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.no">CC0</a>. Vi teller hvor ofte grunnformen og de bøyde formene som bare hører til ordet, står i avistekst.</li>
 </ul>
 <p>Finnord er ikke laget av eller godkjent av Universitetet i Bergen, Språkrådet eller Nasjonalbiblioteket. Feil i ordlistene eller på sidene er våre.</p>
 <p>Datagrunnlaget er hentet ${prepared}. Det inneholder ${n(counts.bm)} ord på bokmål og ${n(counts.nn)} på nynorsk. ${n(counts.words)} vanlige ord har egen side, og ${n(counts.rim)} ord har egen rimside.</p>
 <h2>Slik finner vi rim</h2>
-<p>Rimene finnes ut fra stavemåten. Vi ser på vokalen i den siste trykktunge stavelsen og alt som kommer etter den. Noen enkle uttaleregler er med: «meg» rimer på «vei», «god» på «tro», og «land» på «mann». Sammensatte ord rimer på det siste leddet, så «juletre» rimer på «tre». Ord som skrives likt men uttales ulikt kan likevel dukke opp, så les rimet høyt.</p>
+<p>Rimene bygger på uttalen. Vi bruker <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-79/">NB Uttale</a> fra Språkbanken, et uttaleleksikon med rundt 785 000 ordformer, og den østnorske uttalen der. To ord rimer når lydene er like fra vokalen med det siste trykket og ut ordet. Derfor rimer «bord» på «stor», «god» på «tro» og «juletre» på «tre».</p>
+<p>Noen ord, særlig mange nynorske ord, finnes ikke i uttaleleksikonet. For dem finner vi rim ut fra stavemåten med enkle regler. Vi ser på vokalen i den siste trykktunge stavelsen og ut ordet, og vi regner med stum d («god»), at «eg» uttales «ei» og at «land» rimer på «mann». Sammensatte ord rimer på det siste leddet. Andre dialekter kan rime annerledes, så les rimet høyt.</p>
 <h2>Hva som ikke er med</h2>
 <p>Vi sjekker ikke om ord er gyldige i Wordfeud eller Scrabble. Egennavn, forkortelser og faste uttrykk er ikke med i søket.</p>
 <h2>Kontakt</h2>

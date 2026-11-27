@@ -63,23 +63,38 @@ function compoundTail(r, byKey) {
   }
   return null;
 }
+// To rimnøkler per ord: pk = etter uttale (NB Uttale, CC0), sk = etter stavemåte (regler i norsk.js).
+// Rim = samme pk, pluss ord uten uttale som har samme sk. Ord uten pk rimer etter stavemåte.
+const UTTALE = JSON.parse(gunzipSync(await readFile('data/uttale.json.gz')));
+const add = (m, k, r) => { if (!m.has(k)) m.set(k, []); m.get(k).push(r); };
 for (const d of Object.values(D)) {
-  d.rhymes = new Map();
+  d.pg = new Map(); d.sg = new Map();
+  const U = UTTALE[d.dict] || {};
+  d.recs.forEach((r, i) => { r.i = i; });
   for (const r of d.recs) {
     let key = rhymeKey(r.w);
     const tail = compoundTail(r, d.byKey);
     if (tail) { const tk = rhymeKey(tail); if (tk.length < key.length) key = tk; }
-    r.rk = key;
-    if (!d.rhymes.has(key)) d.rhymes.set(key, []);
-    d.rhymes.get(key).push(r);
+    r.sk = key;
+    r.pk = U[r.w] || (tail && U[d.byKey.get(tail)?.w]) || '';
+    add(d.sg, r.sk, r);
+    if (r.pk) add(d.pg, r.pk, r);
   }
 }
+const lastPhon = (pk) => pk.split(' ').pop();
 // Sammensatt = slutter på hele ordet og har et forledd med vokal («romjul», men ikke «skjul»).
 const isCompoundOf = (x, k) => x.length > k.length && x.endsWith(k) && /[aeiouyæøå]/.test(x.slice(0, x.length - k.length));
+function rhymeCands(d, r) {
+  if (!r.pk) return d.sg.get(r.sk) || [];
+  const a = d.pg.get(r.pk) || [];
+  const b = (d.sg.get(r.sk) || []).filter((x) => !x.pk);
+  if (!b.length) return a;
+  return [...a, ...b].sort((x, y) => x.i - y.i);
+}
 function rhymesOf(d, r, limit = Infinity) {
   const pure = [], comp = [];
-  for (const x of d.rhymes.get(r.rk) || []) {
-    if (x === r) continue;
+  for (const x of rhymeCands(d, r)) {
+    if (x === r || x.k === r.k) continue;
     if (isCompoundOf(x.k, r.k)) { if (comp.length < limit) comp.push(x); } else pure.push(x);
     if (pure.length >= limit && comp.length >= limit) break;
   }
@@ -142,16 +157,16 @@ for (const d of Object.values(D)) {
     await writeFile(path.join(dir, `${n}.txt`), (byLen.get(n) || []).join('\n'));
     await writeFile(path.join(dir, `f${n}.txt`), (forms.get(n) || []).join('\n'));
   }
-  // rimfiler per siste bokstav
+  // rimfiler: s-<siste bokstav>.txt (alle ord, med begge nøkler) og p-<siste fonem>.txt (ord med uttale)
   const rdir = path.join(OUT, 'rim-idx', d.dict);
   await mkdir(rdir, { recursive: true });
-  const buckets = new Map();
+  const sb = new Map(), pb = new Map();
   for (const r of d.recs) {
-    const b = tailNorm(r.k).slice(-1);
-    if (!buckets.has(b)) buckets.set(b, []);
-    buckets.get(b).push(`${line(r)}\t${r.rk}`);
+    add(sb, tailNorm(r.k).slice(-1), `${line(r)}\t${r.sk}\t${r.pk}`);
+    if (r.pk) add(pb, lastPhon(r.pk), `${line(r)}\t${r.pk}`);
   }
-  for (const [b, lines] of buckets) await writeFile(path.join(rdir, `${b}.txt`), lines.join('\n'));
+  for (const [b, lines] of sb) await writeFile(path.join(rdir, `s-${b}.txt`), lines.join('\n'));
+  for (const [b, lines] of pb) await writeFile(path.join(rdir, `p-${b}.txt`), lines.join('\n'));
   // orddata for /vis/ (dynamisk ordside) per to første bokstaver
   const wdir = path.join(OUT, 'w', d.dict);
   await mkdir(wdir, { recursive: true });
@@ -209,7 +224,7 @@ ${body}
 </main>
 <footer class="foot"><div class="wrap">
 <p><b>Finnord</b> – raske ordlister for kryssord, rim og ordspill på bokmål og nynorsk.</p>
-<p class="credit">Ord og bøyning: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-5/">Norsk ordbank</a> (Språkbanken) via Bokmålsordboka og Nynorskordboka (UiB og Språkrådet, <a href="https://ordbokene.no">ordbøkene.no</a>), <a href="https://creativecommons.org/licenses/by/4.0/deed.no" rel="license">CC BY 4.0</a>. Vanlighet: N-gram fra Språkbanken (CC0). Vi har forkortet forklaringene og laget ordlistene selv.</p>
+<p class="credit">Ord og bøyning: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-5/">Norsk ordbank</a> (Språkbanken) via Bokmålsordboka og Nynorskordboka (UiB og Språkrådet, <a href="https://ordbokene.no">ordbøkene.no</a>), <a href="https://creativecommons.org/licenses/by/4.0/deed.no" rel="license">CC BY 4.0</a>. Vanlighet: N-gram fra Språkbanken (CC0). Rim: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-79/">NB Uttale</a> fra Språkbanken (CC0). Vi har forkortet forklaringene og laget ordlistene selv.</p>
 <p><a href="${u('/om/')}">Om Finnord</a> · <a href="${u('/personvern/')}">Personvern</a> · <a href="${u('/oversikt/')}">Alle ordlister</a></p>
 </div></footer>
 <script type="module" src="${u('/js/app.js')}?v=${VERSION}"></script>
@@ -385,7 +400,7 @@ for (const w of RIM_PAGES) {
   const extra = comp.length ? `<h2 class="listh">Sammensatte ord som slutter på «${esc(w)}»</h2>${wordLinks(comp.slice(0, 60), urlFor('bm'))}` : '';
   const body = `${crumbHTML([['Forsiden', '/'], ['Rim', '/rim/'], [`Rim på ${w}`, p]])}
 <h1>Rim på ${esc(w)}</h1>
-<p class="lead">Ord som rimer på «${esc(w)}», sortert etter antall stavelser. De vanligste ordene står først. Rimene er funnet ut fra stavemåten med enkle uttaleregler, så les dem gjerne høyt før du bruker dem i et vers.</p>
+<p class="lead">Ord som rimer på «${esc(w)}», sortert etter antall stavelser. De vanligste ordene står først. Rimene bygger på uttalen (østnorsk) fra NB Uttale i Språkbanken. Ord som mangler der, er tatt med etter stavemåten. Les rimet gjerne høyt før du bruker det i et vers.</p>
 ${searchForm({ m: 'rim', q: w })}
 <h2 class="listh">${N(pure.length)} rim på «${esc(w)}»</h2>
 ${bySyl || '<p>Vi fant ingen rene rim. Prøv søket over.</p>'}
@@ -414,7 +429,7 @@ pages.push({
 ${searchForm({ m: 'rim', q: '' })}
 <h2 class="listh">Populære rim</h2>
 ${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}
-<p class="note">Rimene er funnet ut fra stavemåten med enkle uttaleregler (for eksempel at «meg» rimer på «vei» og «god» på «tro»). Ord som skrives likt, men uttales ulikt, kan derfor dukke opp. Les rimet høyt før du bruker det.</p>`,
+<p class="note">Rimene bygger på uttalen i NB Uttale fra Språkbanken (østnorsk), så «bord» rimer på «stor» og «god» på «tro». Ord som ikke finnes i uttaleleksikonet, er funnet ut fra stavemåten med enkle regler. Andre dialekter kan rime annerledes, så les rimet høyt før du bruker det.</p>`,
   }),
 });
 
