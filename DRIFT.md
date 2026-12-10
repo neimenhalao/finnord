@@ -57,6 +57,17 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 - **2026-11-27 (kveld):** finnord.no ikke delegert ennå (NS pendingdelegation.dnshost.net, A 127.0.0.1) – ikke lansert. GoatCounter-kontoen `finnord` finnes og `GOATCOUNTER=finnord` er satt; teller fra dagens bygg. Nye temasider `/rim-til/jul/`, `/rim-til/nyttar/`, `/rim-til/bursdag/` (temaord med de vanligste rimene, lenket fra forside, /rim/, /oversikt/ og rimsidene). Tall: ikke målt ennå.
 - Repo-variabler: `NOINDEX=1` og `GOATCOUNTER=finnord` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
 
+## Kamp om synlighet
+Neste mottrekk (øverst = først):
+- **2026-12-21: mål effekten** av nye ordside-titler (CTR per sidetype i Search Console, 7 dager før/etter 10.12). Hvis CTR fortsatt er under 0,5 %: test tittel med ordklasse og første betydning («drivstoff – brennstoff i en motor»).
+- **Skrivemåte-søk** («mottatt eller motatt», «snilt eller snillt», «færre eller ferre», ca. 1 600 visninger, 0 klikk): vis «Riktig skrivemåte: …» øverst på ordsiden og i beskrivelsen når søkeordet er en vanlig feilstaving (krever feilstavingsdata fra åpen kilde eller egen regel for dobbel konsonant).
+- **Nynorske ordsider rangerer på bokmålssøk** (/nn/ord/interessert/, /nn/ord/forresten/): lenk tydelig til bokmålssiden øverst, og vurder hreflang/kanonisk-avklaring uten å endre indeksering.
+
+### 2026-12-10
+- **Tall (Search Console, 28 dager, data til 07.12):** 99 klikk, 133 000 visninger, CTR 0,1 %, snittplass 12,6. Sidetyper (topp 1 000 sider, 48 900 visninger): bokmål-ordsider 36 500 visninger / 57 klikk (0,16 %, plass 10,9), nynorsk-ordsider 9 500 / 20 (0,21 %, plass 11,6), rimsider 1 000 / 5 (0,5 %, plass 8,3), /rim/ 560 / 4, starter-på 845 / 6. Søk (topp 1 000): enkeltord alene 15 200 visninger / 14 klikk (plass 17), «X betydning/betyr» 2 300 / 1 (plass 9,9), «X eller Y» (skrivemåte) 1 600 / 0, «X kryssord» 1 000 / 15 (1,5 %, beste CTR), bøyning («bygge preteritum») 310 / 0, rim 270 / 2. Mest viste sider: /ord/velskrevet/ (652, 15 klikk), /ord/drivstoff/ (614, 0), /rim/ (560), /ord/hvordan/ (491, 0).
+- **Endret:** ordside-titler gir svaret: verb «bygge: bygde, har bygd – bøyning og betydning», andre ord «Hva betyr X? Betydning, bøyning og rim» (nynorsk «Kva tyder X?»), alle under 60 tegn. Beskrivelsen starter med betydningen (verb: bøyningen), så bøyning og antall bokstaver (kryssord). Rimsider: «Hva rimer på X? N rim på X» og 10 eksempelrim. URL-er, indeksering og strukturerte data (DefinedTerm + BreadcrumbList fantes) uendret. Commit: COMMIT_HASH.
+- **Mål effekten 2026-12-21.**
+
 ## Lansering på finnord.no (gjør i denne rekkefølgen)
 1. Eieren: DNS hos Domeneshop for finnord.no – A-poster `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; AAAA `2606:50c0:8000::153`, `…8001::153`, `…8002::153`, `…8003::153`; `www` CNAME `neimenhalao.github.io.`
 2. Team/COO: `gh api -X PUT repos/neimenhalao/finnord/pages -f cname=finnord.no` og vent på sertifikat (`gh api repos/neimenhalao/finnord/pages` → `https_certificate.state: approved`), deretter `-F https_enforced=true`.
