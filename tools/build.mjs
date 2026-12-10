@@ -288,6 +288,42 @@ function groupedLists(recs, { groupBy, label, perGroup = 40, dict = 'bm' }) {
 }
 
 // ---------- ordsider ----------
+// Tittel og beskrivelse som gir svaret rett i søkeresultatet (Search Console 2026-12: nesten alle visninger
+// er ordsider der folk søker på selve ordet, «X betydning» eller bøyning). Tittel maks ca. 60 tegn.
+const MAX_TITLE = 60;
+const fitTitle = (cands) => cands.find((t) => t.length <= MAX_TITLE) || cands[cands.length - 1];
+function clip(s, max = 155) {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.–-]+$/, '') + '…';
+}
+function wordMeta(r, entry, sum, def, dict) {
+  const w = r.w; const nn = dict === 'nn';
+  const n = searchKey(w).length;
+  const len = `${n} bokstaver`;
+  const parts = sum ? sum.split(' – ') : [];
+  let title;
+  if (entry.c === 'VERB' && parts.length >= 3) {
+    const forms = parts.slice(2).join(', '); // «bygde, har bygd»
+    title = nn
+      ? fitTitle([`${w}: ${forms} – bøying og tyding | Finnord`, `${w}: ${forms} – bøying og tyding`, `${w}: ${forms} | Finnord`, `${w} på nynorsk – bøying | Finnord`])
+      : fitTitle([`${w}: ${forms} – bøyning og betydning | Finnord`, `${w}: ${forms} – bøyning og betydning`, `${w}: ${forms} – bøyning`, `${w}: ${forms} | Finnord`, `${w} – bøyning og betydning | Finnord`]);
+  } else {
+    title = nn
+      ? fitTitle([`Kva tyder ${w}? Tyding, bøying og rim | Finnord`, `Kva tyder ${w}? Tyding og bøying | Finnord`, `Kva tyder ${w}? Tyding og bøying`, `${w} – tyding | Finnord`])
+      : fitTitle([`Hva betyr ${w}? Betydning, bøyning og rim | Finnord`, `Hva betyr ${w}? Betydning og bøyning | Finnord`, `Hva betyr ${w}? Betydning og bøyning`, `${w} – betydning | Finnord`]);
+  }
+  const d0 = def ? def.trim().replace(/[.;:,\s]+$/, '') : '';
+  const meaning = d0 ? (nn ? `${w} tyder: ${d0}.` : `${w} betyr: ${d0}.`) : '';
+  const infl = sum ? `${nn ? 'Bøying' : 'Bøyning'}: ${sum}.` : '';
+  const extra = nn ? `${len}, nynorsk. Rim og liknande ord.` : `${len}. Rim og lignende ord.`;
+  const desc = entry.c === 'VERB'
+    ? [infl, meaning, extra].filter(Boolean).join(' ')
+    : [meaning, infl, extra].filter(Boolean).join(' ');
+  return { title, desc: clip(desc || `${w} (${nn ? 'nynorsk' : 'bokmål'}), ${len}.`) };
+}
+
 let wordPages = 0;
 for (const d of Object.values(D)) {
   const other = d.dict === 'bm' ? D.nn : D.bm;
@@ -314,11 +350,11 @@ ${starts.length ? `<section class="rel"><h2>Ord som starter på «${esc(r.w)}»<
 ${ana.length ? `<section class="rel"><h2>Ord med de samme bokstavene</h2>${wordLinks(ana, urlFor(d.dict))}</section>` : ''}
 ${o ? `<p class="other">Se også <a href="${o.s ? u(wordPath(other.dict, o.w)) : u(`/vis/?d=${other.dict}&w=${enc(o.w)}`)}">${esc(o.w)} på ${other.dict === 'nn' ? 'nynorsk' : 'bokmål'}</a>.</p>` : ''}
 <p class="tools">Finn flere ord: <a href="${u(`/?m=starter&q=${enc(r.k)}`)}">starter på ${esc(r.k)}</a> · <a href="${u(`/?m=slutter&q=${enc(r.k)}`)}">slutter på ${esc(r.k)}</a> · <a href="${u(`/?m=bokstaver&q=${enc(r.k)}`)}">ord av bokstavene</a></p>`;
-    const desc = `${r.w} (${lang}): ${[sum, def].filter(Boolean).join('. ')}`.slice(0, 155);
+    const { title, desc } = wordMeta(r, first, sum, def, d.dict);
     pages.push({
       path: p,
       html: layout({
-        title: `${r.w} – bøyning, betydning og rim | Finnord`,
+        title,
         description: desc,
         canonical: p, body,
         jsonld: [crumbs([['Forsiden', '/'], [r.w, p]]), { '@context': 'https://schema.org', '@type': 'DefinedTerm', name: r.w, description: def || sum || r.w, inLanguage: d.dict === 'nn' ? 'nn' : 'nb', inDefinedTermSet: { '@type': 'DefinedTermSet', name: d.dict === 'nn' ? 'Nynorskordboka' : 'Bokmålsordboka', url: 'https://ordbokene.no' } }],
@@ -419,8 +455,8 @@ ${extra}
 <p class="other"><a href="${u(wordPath('bm', w))}">Bøyning og betydning av «${esc(w)}»</a>${(THEME_OF.get(w) || []).map((t) => ` · <a href="${u(themePath(t))}">${esc(t.h1)}</a>`).join('')}</p>`;
   pages.push({
     path: p, html: layout({
-      title: `Rim på ${w} – ${N(pure.length)} ord som rimer på ${w} | Finnord`,
-      description: `Ord som rimer på ${w}: ${pure.slice(0, 8).map((x) => x.w).join(', ')} og ${N(Math.max(0, pure.length - 8))} til. Sortert etter stavelser og vanlighet.`,
+      title: fitTitle([`Hva rimer på ${w}? ${N(pure.length)} rim på ${w} | Finnord`, `Hva rimer på ${w}? ${N(pure.length)} rim`, `Rim på ${w} – ${N(pure.length)} rim`]),
+      description: clip(`Ord som rimer på ${w}: ${pure.slice(0, 10).map((x) => x.w).join(', ')}${pure.length > 10 ? ` og ${N(pure.length - 10)} til` : ''}. Sortert etter stavelser, de vanligste først.`),
       canonical: p, body, wide: true, jsonld: crumbs([['Forsiden', '/'], ['Rim', '/rim/'], [`Rim på ${w}`, p]]),
     }),
   });
