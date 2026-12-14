@@ -6,6 +6,7 @@
     "fetch-data": "node tools/fetch-data.mjs",
     "prepare-data": "node tools/prepare.mjs && node tools/prepare-uttale.mjs",
     "build": "node tools/build.mjs",
-    "serve": "node tools/serve.mjs"
+    "serve": "node tools/serve.mjs",
+    "test": "node tools/sjekk-skrivemate.mjs"
   }
 }

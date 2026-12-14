@@ -6,6 +6,8 @@ import path from 'node:path';
 import { searchKey, rhymeKey, tailNorm, syllables } from '../site/js/norsk.js';
 import { esc, entryHTML, factsHTML, wordLinks, dotsFromZ, summary, SHOW_SLOTS } from '../site/js/render.js';
 import { PAGES } from './pages.mjs';
+import { FEIL_GRUPPER, BEGGE, ULIKE } from './skrivemate.mjs';
+import { checkSpelling } from './sjekk-skrivemate.mjs';
 
 const OUT = process.env.OUT || 'dist';
 const DOMAIN = process.env.SITE_DOMAIN || 'neimenhalao.github.io';
@@ -32,9 +34,13 @@ const wordPath = (d, w) => `${d === 'nn' ? '/nn' : ''}/ord/${enc(w)}/`;
 const fileFor = (p) => path.join(OUT, decodeURIComponent(p), p.endsWith('/') ? 'index.html' : '');
 
 // ---------- data ----------
-const D = {};
+const D = {}, RAW = {};
+for (const dict of ['bm', 'nn']) RAW[dict] = JSON.parse(gunzipSync(await readFile(`data/${dict}.json.gz`)));
+// Skrivemåte-svarene må stemme med ordboka (alle bøyde former). Stopper bygget hvis nye data gjør et svar galt.
+const spellErrors = checkSpelling({ bm: RAW.bm.words, nn: RAW.nn.words }, STATIC_MIN);
+if (spellErrors.length) { console.error(spellErrors.join('\n')); process.exit(1); }
 for (const dict of ['bm', 'nn']) {
-  const raw = JSON.parse(gunzipSync(await readFile(`data/${dict}.json.gz`)));
+  const raw = RAW[dict];
   const recs = [];
   for (const [w, f, entries] of raw.words) {
     const k = searchKey(w);
@@ -298,7 +304,7 @@ function clip(s, max = 155) {
   const sp = cut.lastIndexOf(' ');
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.–-]+$/, '') + '…';
 }
-function wordMeta(r, entry, sum, def, dict) {
+function wordMeta(r, entry, sum, def, dict, spell) {
   const w = r.w; const nn = dict === 'nn';
   const n = searchKey(w).length;
   const len = `${n} bokstaver`;
@@ -321,7 +327,44 @@ function wordMeta(r, entry, sum, def, dict) {
   const desc = entry.c === 'VERB'
     ? [infl, meaning, extra].filter(Boolean).join(' ')
     : [meaning, infl, extra].filter(Boolean).join(' ');
+  if (spell?.t) {
+    // Svaret først. Slutten (antall bokstaver, rim) er den samme som på andre ordsider og skal alltid få plass.
+    const mid = (entry.c === 'VERB' ? [infl, meaning] : [meaning, infl]).filter(Boolean).join(' ');
+    const room = 155 - spell.lead.length - extra.length - 2;
+    return { title: fitTitle([`${spell.t} | Finnord`, spell.t]), desc: [spell.lead, room > 30 && mid ? clip(mid, room) : '', extra].filter(Boolean).join(' ') };
+  }
   return { title, desc: clip(desc || `${w} (${nn ? 'nynorsk' : 'bokmål'}), ${len}.`) };
+}
+
+// ---------- skrivemåte ----------
+// «snilt eller snillt»: svar øverst på ordsiden. t = spørsmålet som tittel (bare ord folk søker på), lead = starten på beskrivelsen.
+const SPELL = new Map(); // «bm:snill» → { html, t, lead }
+const SPELL_PAGE = '/skrivefeil/';
+const cap = (x) => x[0].toUpperCase() + x.slice(1);
+const listOr = (a) => a.map((x) => `«${x}»`).join(' eller ');
+{
+  const box = (svar, text, nn) => `<section class="skriv" aria-label="${nn ? 'Rett skrivemåte' : 'Riktig skrivemåte'}"><p class="svar">${svar}</p><p>${text} <a href="${u(SPELL_PAGE)}">${nn ? 'Fleire vanlege skrivefeil (bokmål)' : 'Flere vanlige skrivefeil'}</a></p></section>`;
+  for (const g of FEIL_GRUPPER) for (const [w, right, wrong, o = {}] of g.par) {
+    SPELL.set(`bm:${w}`, {
+      html: box(`Riktig skrivemåte: <b>${esc(right)}</b>`, `Skriv «${esc(right)}», ikke ${esc(listOr(wrong))}.${right !== w ? ` «${esc(cap(right))}» er en form av «${esc(w)}».` : ''}`),
+      t: o.s && `${cap(right)} eller ${wrong[0]}? Riktig skrivemåte`, lead: o.s && `Riktig skrivemåte er ${right}, ikke ${wrong.join(' eller ')}.`,
+    });
+    for (const x of o.nn || []) SPELL.set(`nn:${x}`, {
+      html: box(`Rett skrivemåte: <b>${esc(right)}</b>`, `Skriv «${esc(right)}», ikkje ${esc(listOr(wrong))}. Det gjeld både nynorsk og bokmål.`, true),
+      t: o.s && `${cap(right)} eller ${wrong[0]} på nynorsk? Rett skrivemåte`, lead: o.s && `Rett skrivemåte er ${right}, ikkje ${wrong.join(' eller ')}.`,
+    });
+  }
+  for (const [ws, forms, o = {}] of BEGGE) for (const w of ws) {
+    const fs = forms.includes(w) ? [w, ...forms.filter((f) => f !== w)] : forms;
+    SPELL.set(`bm:${w}`, {
+      html: box(`Begge er riktige: <b>${esc(fs[0])}</b> og <b>${esc(fs[1])}</b>`, 'Begge formene står i Bokmålsordboka. Velg én av dem og bruk den i hele teksten.'),
+      t: o.s && `${cap(fs[0])} eller ${fs[1]}? Begge er riktige`, lead: o.s && `Både ${fs[0]} og ${fs[1]} er riktig på bokmål.`,
+    });
+  }
+  for (const [ws, h, text, o = {}] of ULIKE) for (const w of ws) {
+    const ask = o.s?.includes(w);
+    SPELL.set(`bm:${w}`, { html: box(esc(h), text), t: ask && `${h} Riktig skrivemåte`, lead: ask && text.replace(/<[^>]+>/g, '').split(/(?<=\.) /)[0] });
+  }
 }
 
 let wordPages = 0;
@@ -337,12 +380,13 @@ for (const d of Object.values(D)) {
     const o = other.byWord.get(r.w);
     const lang = d.dict === 'nn' ? 'nynorsk' : 'bokmål';
     const first = r.e[0];
+    const spell = SPELL.get(`${d.dict}:${r.w}`);
     const sum = summary(first, d.dict);
     const def = first.d?.[0];
     const rimPage = d.dict === 'bm' && RIM_PAGES.has(r.w);
     const body = `${crumbHTML([['Forsiden', '/'], [`Ord på ${r.w[0].toUpperCase()}`, `/starter-pa/${enc(r.k[0])}/`], [r.w, p]])}
 <h1 class="word">${esc(r.w)}</h1>
-${factsHTML(r.w, r.z, dotsFromZ(r.z), d.dict)}
+${spell ? `${spell.html}\n` : ''}${factsHTML(r.w, r.z, dotsFromZ(r.z), d.dict)}
 ${r.e.map((e, i) => entryHTML(e, d.dict, r.w, r.e.length > 1 ? i + 1 : 0)).join('\n')}
 ${pure.length ? `<section class="rel"><h2>Rim på ${esc(r.w)}</h2>${wordLinks(pure.slice(0, 30), urlFor(d.dict))}<p class="more"><a href="${rimPage ? u(`/rim/${enc(r.w)}/`) : u(`/?m=rim&q=${enc(r.w)}${d.dict === 'nn' ? '&d=nn' : ''}`)}">Alle rim på «${esc(r.w)}» →</a></p></section>` : ''}
 ${ends.length ? `<section class="rel"><h2>Ord som slutter på «${esc(r.w)}»</h2>${wordLinks(ends, urlFor(d.dict))}</section>` : ''}
@@ -350,7 +394,7 @@ ${starts.length ? `<section class="rel"><h2>Ord som starter på «${esc(r.w)}»<
 ${ana.length ? `<section class="rel"><h2>Ord med de samme bokstavene</h2>${wordLinks(ana, urlFor(d.dict))}</section>` : ''}
 ${o ? `<p class="other">Se også <a href="${o.s ? u(wordPath(other.dict, o.w)) : u(`/vis/?d=${other.dict}&w=${enc(o.w)}`)}">${esc(o.w)} på ${other.dict === 'nn' ? 'nynorsk' : 'bokmål'}</a>.</p>` : ''}
 <p class="tools">Finn flere ord: <a href="${u(`/?m=starter&q=${enc(r.k)}`)}">starter på ${esc(r.k)}</a> · <a href="${u(`/?m=slutter&q=${enc(r.k)}`)}">slutter på ${esc(r.k)}</a> · <a href="${u(`/?m=bokstaver&q=${enc(r.k)}`)}">ord av bokstavene</a></p>`;
-    const { title, desc } = wordMeta(r, first, sum, def, d.dict);
+    const { title, desc } = wordMeta(r, first, sum, def, d.dict, spell);
     pages.push({
       path: p,
       html: layout({
@@ -492,6 +536,35 @@ ${sections}
   });
 }
 
+// samleside for skrivefeil
+{
+  const nFeil = FEIL_GRUPPER.reduce((a, g) => a + g.par.length, 0);
+  const wl = (w, t = w) => `<a href="${u(wordPath('bm', w))}">${esc(t)}</a>`;
+  const title = 'Vanlige skrivefeil – riktig skrivemåte, ord for ord';
+  pages.push({
+    path: SPELL_PAGE, html: layout({
+      title: `${title} | Finnord`, canonical: SPELL_PAGE, wide: true,
+      description: `${nFeil} ord mange skriver feil, med riktig skrivemåte: mottatt, snilt, færre, foreløpig og flere. Pluss ord der begge former er riktige, som besto og bestod.`,
+      body: `${crumbHTML([['Forsiden', '/'], ['Vanlige skrivefeil', SPELL_PAGE]])}
+<h1>Vanlige skrivefeil på norsk</h1>
+<p class="lead">Her er ${nFeil} ord som ofte blir skrevet feil på bokmål. Den riktige skrivemåten står først, feilen står med strek over. Trykk på et ord for å se bøyning og betydning.</p>
+<ul class="chips"><li><a href="#feil">Riktig og feil</a></li><li><a href="#begge">Begge er riktige</a></li><li><a href="#ulike">Ord som forveksles</a></li></ul>
+<div id="feil">
+${FEIL_GRUPPER.map((g) => `<h2 class="listh">${esc(g.h)}</h2>
+<p>${esc(g.regel)}</p>
+<ul class="feil">${[...g.par].sort((a, b) => a[1].localeCompare(b[1], 'nb')).map(([w, right, wrong]) => `<li>${wl(w, right)} <span class="vh">ikke</span> ${wrong.map((x) => `<s>${esc(x)}</s>`).join(', ')}</li>`).join('')}</ul>`).join('\n')}
+</div>
+<h2 class="listh" id="begge">Begge er riktige</h2>
+<p>Disse ordene kan skrives på to måter på bokmål. Velg én av dem og bruk den i hele teksten.</p>
+<ul class="feil">${BEGGE.map(([ws, forms]) => `<li>${forms.map((f) => ws.includes(f) ? wl(f) : ws.length === 1 && !ws.some((w) => forms.includes(w)) ? wl(ws[0], f) : esc(f)).join(' eller ')}</li>`).join('')}</ul>
+<h2 class="listh" id="ulike">Ord som forveksles</h2>
+<dl class="how">${ULIKE.map(([ws, h, text]) => `<dt>${esc(h)}</dt><dd>${text} ${ws.map((w) => wl(w)).join(' · ')}</dd>`).join('')}</dl>
+<p class="note">Lista er laget for Finnord. Hvert ord er kontrollert mot Bokmålsordboka og Nynorskordboka: den riktige formen står der, og feilen finnes ikke i noen av dem. Feilstavinger som er et eget ord på bokmål eller nynorsk, er ikke tatt med som feil.</p>`,
+      jsonld: crumbs([['Forsiden', '/'], ['Vanlige skrivefeil', SPELL_PAGE]]),
+    }),
+  });
+}
+
 // rim-hub
 pages.push({
   path: '/rim/', html: layout({
@@ -520,6 +593,7 @@ pages.push({
 <h2>Ord som slutter på</h2>${linkList(hub.end, 'chips letters')}
 <h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
 <h2>Ord etter lengde</h2>${linkList(hub.len)}
+<h2>Skrivemåte</h2>${linkList([['Vanlige skrivefeil', SPELL_PAGE]])}
 <h2>Rim til høytider og fester</h2>${linkList(themeLinks)}
 <h2>Rim</h2>${linkList(topRim.map((w) => [w, `/rim/${enc(w)}/`]), 'chips small')}`,
   }),
@@ -545,6 +619,7 @@ ${searchForm({ m: 'starter', q: '', autorun: true })}
 <h2>Ord på … bokstaver</h2>${linkList(hub.len.map(([t, p]) => [t.replace(' bokstaver', ''), p]), 'chips letters')}
 <h2>Ord med sjeldne bokstaver</h2>${linkList(hub.inc)}
 <h2>Populære rim</h2>${linkList([...themeLinks, ...popular.map((w) => [`rim på ${w}`, `/rim/${enc(w)}/`])])}
+<h2>Skrivemåte</h2>${linkList([['Vanlige skrivefeil', SPELL_PAGE]])}
 <h2>Slik bruker du Finnord</h2>
 <dl class="how">
 <dt>Kryssord</dt><dd>Velg <b>Mønster</b> og skriv ? for bokstaver du ikke vet: <code>??k?e</code> gir ord på fem bokstaver med k som tredje og e som femte bokstav. * står for flere bokstaver: <code>sol*</code>.</dd>

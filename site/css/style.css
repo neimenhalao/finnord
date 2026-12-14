@@ -148,3 +148,12 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 .themelist .tw { font-weight: 700; color: var(--ink); margin-right: .4em; }
 .themelist .tr { color: var(--muted); font-size: 16px; }
 @media (prefers-color-scheme: dark) { .themelist .tw { color: var(--accent); } }
+
+/* skrivemåte */
+.skriv { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--r); padding: 10px 16px; margin: 10px 0 14px; }
+.skriv p { margin: .2em 0; }
+.skriv .svar { font-size: 1.25rem; color: var(--ink); }
+.feil { list-style: none; padding: 0; margin: 8px 0 1em; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 18px; }
+.feil li { padding: 5px 2px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.feil a { font-weight: 700; }
+.feil s { color: var(--muted); }
