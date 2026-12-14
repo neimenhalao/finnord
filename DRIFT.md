@@ -60,10 +60,10 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 ## Kamp om synlighet
 Neste mottrekk (øverst = først):
 - **2026-12-21: mål effekten** av nye ordside-titler (CTR per sidetype i Search Console, 7 dager før/etter 10.12). Hvis CTR fortsatt er under 0,5 %: test tittel med ordklasse og første betydning («drivstoff – brennstoff i en motor»).
-- ~~**Skrivemåte-søk**~~ (gjort 2026-12-14, commit HASH, se «Skrivemåte» under). Mål samtidig med titlene, men hver for seg.
+- ~~**Skrivemåte-søk**~~ (gjort 2026-12-14, commit a6a7ef3, se «Skrivemåte» under). Mål samtidig med titlene, men hver for seg.
 - **Nynorske ordsider rangerer på bokmålssøk** (/nn/ord/interessert/, /nn/ord/forresten/): lenk tydelig til bokmålssiden øverst, og vurder hreflang/kanonisk-avklaring uten å endre indeksering.
 
-### Skrivemåte (2026-12-14, commit HASH)
+### Skrivemåte (2026-12-14, commit a6a7ef3)
 - Svar øverst på ordsiden («Riktig skrivemåte: **snilt**») og samlesiden `/skrivefeil/` (lenket fra forsiden, /oversikt/ og svarboksene). 209 feilstavinger, 50 par der begge former er riktige, 7 forvekslinger. Listen er laget for hånd i `tools/skrivemate.mjs`.
 - **Kontroll:** `npm test` (også i hvert bygg, som stopper ved feil): riktig form må være en form av ordet på siden, og feil form må ikke finnes på bokmål eller nynorsk, heller ikke bøyd. 14.12 ble alle i tillegg slått opp på ordbøkene.no uten treff på noen feil form.
 - **Fallgruver:** tunell, fasinere, milepel, overflatisk, derifra, tilbydde og ansees er gyldige. Nokk, vandt, tokk, skjekke og følgt finnes som ord eller nynorske former. Derfor står de ikke som feil. Særskriving (i blant, til slutt, vel fortjent) kan ikke sjekkes mot dataene og er utelatt.
