@@ -66,7 +66,7 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 - **Regler fra nå:**
   1. Ingen nye automatisk lagde sider og ingen flere masseendringer i titler før dette er avklart. Målingen av titlene 21.12 er ikke lenger mulig å tolke og utgår.
   2. **Torsdag 17.12:** bare analyse, ingen publisering. (a) Sider-rapporten i Search Console: indeksert, «gjennomsøkt, ikke indeksert», endring siden 12.12. (b) Hvilke sider og sidetyper som har beholdt plassering. (c) Hvor mange ordsider som er tynne: bare bøyning, ingen betydning, ingen rim, få søk. (d) Et forslag med tall om å sette `noindex` på de tynne ordsidene og bare beholde ordsider med reelt innhold (betydning, rim, skrivemåte) pluss samlesidene. Skriv forslaget her.
-  3. **Mandag 21.12:** se 7 dager med data. Har det ikke snudd, gjennomfør forslaget fra torsdag. Det er en strukturell endring og skal meldes til eieren i rapporten før den publiseres. Gjenoppretting etter spam- eller kjerneoppdateringer tar vanligvis måneder, til neste oppdatering.
+  3. **Mandag 21.12:** se 7 dager med data. Har det ikke snudd, gjennomfør forslaget fra torsdag. **Eieren sa ja 2026-12-16 til at dette gjøres uten å spørre først.** Meld i rapporten samme dag hva som ble skjult (antall sider per type). Gjenoppretting etter spam- eller kjerneoppdateringer tar vanligvis måneder, til neste oppdatering.
 
 ## Kamp om synlighet
 Neste mottrekk (øverst = først). **Venter til fallet over er avklart.**
