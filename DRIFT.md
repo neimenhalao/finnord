@@ -57,8 +57,19 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 - **2026-11-27 (kveld):** finnord.no ikke delegert ennå (NS pendingdelegation.dnshost.net, A 127.0.0.1) – ikke lansert. GoatCounter-kontoen `finnord` finnes og `GOATCOUNTER=finnord` er satt; teller fra dagens bygg. Nye temasider `/rim-til/jul/`, `/rim-til/nyttar/`, `/rim-til/bursdag/` (temaord med de vanligste rimene, lenket fra forside, /rim/, /oversikt/ og rimsidene). Tall: ikke målt ennå.
 - Repo-variabler: `NOINDEX=1` og `GOATCOUNTER=finnord` er satt. GitHub tillater ikke tomme variabler, så `SITE_DOMAIN` og `GOATCOUNTER` er ikke opprettet (tilsvarer tomme). Commits gjøres som `neimenhalao <neimenhalao@users.noreply.github.com>` så eierens navn ikke står i det offentlige repoet.
 
+## ⚠ Fall i Google 13.12 (COO, 2026-12-16): gjelder foran alt under
+- **Hva skjedde:** visninger 12 000–30 000 per dag (snittplass 11–14) → 289 (13.12, plass 53) og 233 (14.12, plass 42). Klikk 12–20 → 0–1. Besøk i GoatCounter 25/dag → 4–8.
+- **Ikke fjernet fra Google:** `site:finnord.no` viser fortsatt ca. 9 500 sider. Sidene er rangert ned over hele nettstedet, særlig ordsidene (`/ord/`, `/nn/ord/`), nå på plass 40–100. På «hva rimer på hus» er vi ikke på side 1, mens rimord.com, Ordkongen og Ordnett er det.
+- **Ikke teknisk feil:** 200, ingen noindex, riktig canonical og robots.txt, ingen manuelle tiltak.
+- **Trolig årsak:** Google kjørte «December 2026 spam update» 8.–9.12 (globalt, alle språk), og en «December 2026 core update» er varslet for desember. Spamoppdateringer rammer «innhold laget i stor skala» som ikke gir nok egenverdi. finnord har ca. 29 000 automatisk lagde ordsider. familytreeof (ca. 4 000 indekserbare personsider) falt samtidig. De små nettstedene med få, håndlagde sider (skrivutark, playinany, patterngrids) holder seg eller stiger.
+- **Kan ha bidratt:** titlene på alle ordsidene ble byttet 10.12 (bb2d9d0). Dette er tre dager før fallet. Det er ikke trolig hovedårsaken, men ikke utelukket.
+- **Regler fra nå:**
+  1. Ingen nye automatisk lagde sider og ingen flere masseendringer i titler før dette er avklart. Målingen av titlene 21.12 er ikke lenger mulig å tolke og utgår.
+  2. **Torsdag 17.12:** bare analyse, ingen publisering. (a) Sider-rapporten i Search Console: indeksert, «gjennomsøkt, ikke indeksert», endring siden 12.12. (b) Hvilke sider og sidetyper som har beholdt plassering. (c) Hvor mange ordsider som er tynne: bare bøyning, ingen betydning, ingen rim, få søk. (d) Et forslag med tall om å sette `noindex` på de tynne ordsidene og bare beholde ordsider med reelt innhold (betydning, rim, skrivemåte) pluss samlesidene. Skriv forslaget her.
+  3. **Mandag 21.12:** se 7 dager med data. Har det ikke snudd, gjennomfør forslaget fra torsdag. Det er en strukturell endring og skal meldes til eieren i rapporten før den publiseres. Gjenoppretting etter spam- eller kjerneoppdateringer tar vanligvis måneder, til neste oppdatering.
+
 ## Kamp om synlighet
-Neste mottrekk (øverst = først):
+Neste mottrekk (øverst = først). **Venter til fallet over er avklart.**
 - **2026-12-21: mål effekten** av nye ordside-titler (CTR per sidetype i Search Console, 7 dager før/etter 10.12). Hvis CTR fortsatt er under 0,5 %: test tittel med ordklasse og første betydning («drivstoff – brennstoff i en motor»).
 - ~~**Skrivemåte-søk**~~ (gjort 2026-12-14, commit a6a7ef3, se «Skrivemåte» under). Mål samtidig med titlene, men hver for seg.
 - **Nynorske ordsider rangerer på bokmålssøk** (/nn/ord/interessert/, /nn/ord/forresten/): lenk tydelig til bokmålssiden øverst, og vurder hreflang/kanonisk-avklaring uten å endre indeksering.
