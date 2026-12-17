@@ -65,8 +65,30 @@ Oppdatering av data (hvert kvartal holder; hver oppdatering legger ca. 12 MB til
 - **Kan ha bidratt:** titlene på alle ordsidene ble byttet 10.12 (bb2d9d0). Dette er tre dager før fallet. Det er ikke trolig hovedårsaken, men ikke utelukket.
 - **Regler fra nå:**
   1. Ingen nye automatisk lagde sider og ingen flere masseendringer i titler før dette er avklart. Målingen av titlene 21.12 er ikke lenger mulig å tolke og utgår.
-  2. **Torsdag 17.12:** bare analyse, ingen publisering. (a) Sider-rapporten i Search Console: indeksert, «gjennomsøkt, ikke indeksert», endring siden 12.12. (b) Hvilke sider og sidetyper som har beholdt plassering. (c) Hvor mange ordsider som er tynne: bare bøyning, ingen betydning, ingen rim, få søk. (d) Et forslag med tall om å sette `noindex` på de tynne ordsidene og bare beholde ordsider med reelt innhold (betydning, rim, skrivemåte) pluss samlesidene. Skriv forslaget her.
+  2. ✅ **Gjort 17.12** (se «Analyse 17.12» under). **Torsdag 17.12:** bare analyse, ingen publisering. (a) Sider-rapporten i Search Console: indeksert, «gjennomsøkt, ikke indeksert», endring siden 12.12. (b) Hvilke sider og sidetyper som har beholdt plassering. (c) Hvor mange ordsider som er tynne: bare bøyning, ingen betydning, ingen rim, få søk. (d) Et forslag med tall om å sette `noindex` på de tynne ordsidene og bare beholde ordsider med reelt innhold (betydning, rim, skrivemåte) pluss samlesidene. Skriv forslaget her.
   3. **Mandag 21.12:** se 7 dager med data. Har det ikke snudd, gjennomfør forslaget fra torsdag. **Eieren sa ja 2026-12-16 til at dette gjøres uten å spørre først.** Meld i rapporten samme dag hva som ble skjult (antall sider per type). Gjenoppretting etter spam- eller kjerneoppdateringer tar vanligvis måneder, til neste oppdatering.
+
+### Analyse 17.12 (punkt 2)
+- **(a) Search Console** (Sider-rapporten sist oppdatert 14.12): 12 400 indeksert, 17 700 ikke indeksert (5 årsaker). Ytelse per dag: 12.12: 14 klikk / 12 069 visninger / plass 14,4 · 13.12: 1 / 289 / 53,1 · 14.12: 0 / 233 / 41,9 · 15.12: 0 / 204 / 44,9. GoatCounter 16.12: 0 besøk. **Indeksen er ikke tømt, det er rangeringen som falt** – passer med en kvalitetsvurdering av hele nettstedet (spam-/kjerneoppdatering), ikke en teknisk feil.
+- **(b) Hvilke sidetyper som holdt plassering:** ikke lest i dag (Chrome-utvidelsen var ikke tilkoblet for agenten). Ta med mandag 21.12: Ytelse → Sider, sammenlign 7 dager før/etter 13.12 for /ord/, /nn/ord/, /rim/, /starter-pa/, /skrivefeil/.
+- **(c) Tynne ordsider** (talt fra `data/*.json.gz` med samme logikk som `tools/build.mjs`): 28 531 statiske ordsider, 20 805 bokmål (`/ord/`) og 7 726 nynorsk (`/nn/ord/`).
+  | | bokmål | nynorsk |
+  |---|---|---|
+  | Bare bøyning: ingen betydning, ingen rim, ingen skrivemåte | **8** | **5** |
+  | Ingen betydning (bøyning + rim/ordlister) | 267 | 68 |
+  | Betydning, men ingen rim | 742 | 318 |
+  | Bare én kort betydning (1 forklaring) | 11 887 | 3 082 |
+  | Samme ord har også egen bokmålsside (nesten duplikat) | – | 5 499 |
+  | Skrivemåte-svar | 296 | 5 |
+  | Korpustreff ≥ 20 000 («mange søk»-mål, SC-tall per side mangler) | 3 374 | 3 204 |
+  - **Konklusjon:** etter den strenge definisjonen er nesten ingen sider tynne (13), fordi så å si alle har en forkortet betydning fra ordbøkene.no og en rimliste. Problemet er derfor ikke tomme sider, men **mengden**: 28 500 maler der det eneste innholdet er en forkortet kopi av ordbøkene.no (som rangerer over oss) pluss automatiske lister. Det er nettopp «innhold laget i stor skala». `noindex` på bare de 13 vil ikke merkes.
+- **(d) Forslag (gjennomføres tidligst mandag 21.12 av COO, se regel 3):** behold som indekserbare ordsider bare dem med reelt eget innhold eller etterspørsel, og sett `noindex` (og ta ut av sitemap) på resten:
+  - **Beholdes:** skrivemåte-svar (296 + 5), bokmålsord med egen rimside (ca. 690), bokmålsord med ≥ 20 000 korpustreff (2 502), nynorske ord som ikke har bokmålsside og har ≥ 20 000 treff (790), og alle sider i `data/behold-ord.txt` (fyll inn fra Search Console før påslag: alle ordsider med ≥ 1 klikk eller ≥ 50 visninger i 28 dager før 12.12, f.eks. /ord/velskrevet/). Samlesidene (/rim/, /rim/…/, /rim-til/, /starter-pa/, /slutter-pa/, /skrivefeil/, /oversikt/ osv.) røres ikke.
+  - **Får noindex:** ingen betydning (266 + 68), nynorske sider der samme ord har bokmålsside (5 441), og resten under 20 000 treff (ca. 17 050 bokmål + 1 422 nynorsk).
+  - **Tall:** beholdes **3 483 bokmål + 795 nynorsk = 4 278**; skjules **17 322 bokmål + 6 931 nynorsk = 24 253** (fasit fra prøvebygg med flagget på 17.12, før unntakslista). Sitemap går fra 29 397 til 5 144 adresser. Mindre hardt alternativ: grense 10 000 gir 5 317 + 1 325 beholdt (15 488 + 6 401 skjult); 5 000 gir 8 117 + 2 217 beholdt.
+  - **Sidene slettes ikke:** de finnes på samme adresse, lenkes som før og har `noindex` (følg-lenker). Ingen URL-endring, ingen redirect, lett å snu.
+  - **Kode (lagt inn 17.12, AV):** `tools/build.mjs`, konstanten `THIN_NOINDEX` (env `THIN_NOINDEX=1`), grensen `THIN_MIN = 20000`, unntakslista `THIN_KEEP_FILE = data/behold-ord.txt` og funksjonen `thinWord()` som brukes i ordside-løkka (`noindex` på siden + ute av `manifest.json` → ute av sitemap og IndexNow). `deploy.yml` sender repo-variabelen videre. Kontrollert 17.12: bygg uten variabelen gir identisk `manifest.json`, sitemap og robots.txt som før endringen; `npm test` grønn. Merk: /ord/velskrevet/ (vår beste side) får noindex uten unntakslista, så den må fylles først.
+  - **Slå på mandag:** (1) lag `data/behold-ord.txt` fra Search Console-eksporten og commit, (2) bygg lokalt med `THIN_NOINDEX=1` og sjekk tallet i loggen («tynne ordsider med noindex: …») og et par sider, (3) `gh variable set THIN_NOINDEX -b 1 -R neimenhalao/finnord`, kjør workflow på nytt, (4) send inn sitemap på nytt i Search Console og meld antall per type i rapporten.
 
 ## Kamp om synlighet
 Neste mottrekk (øverst = først). **Venter til fallet over er avklart.**

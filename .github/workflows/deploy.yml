@@ -27,6 +27,7 @@ jobs:
         env:
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
           NOINDEX: ${{ vars.NOINDEX }}
+          THIN_NOINDEX: ${{ vars.THIN_NOINDEX }}
           GOATCOUNTER: ${{ vars.GOATCOUNTER }}
       - name: Finn nye og endrede sider for IndexNow
         if: ${{ vars.NOINDEX != '1' && vars.SITE_DOMAIN != '' }}

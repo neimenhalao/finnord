@@ -16,6 +16,11 @@ const BASE = `https://${DOMAIN}${BP}`;
 const NOINDEX = process.env.NOINDEX === '1';
 const GOAT = process.env.GOATCOUNTER || '';
 const STATIC_MIN = { bm: 1000, nn: 5000 }; // minste antall korpustreff for egen, indekserbar ordside
+// Tynne ordsider (forslag 17.12 i DRIFT.md, «Fall i Google 13.12»). AV. Slås på med THIN_NOINDEX=1 (repo-variabel i workflow).
+// Når på: noindex og ute av sitemap for ordsider som ikke oppfyller reglene i thinWord(). Siden finnes fortsatt og lenkes som før.
+const THIN_NOINDEX = process.env.THIN_NOINDEX === '1';
+const THIN_MIN = 20000; // korpustreff: ordsider over dette beholdes
+const THIN_KEEP_FILE = 'data/behold-ord.txt'; // én sti per linje (/ord/x/ eller /nn/ord/x/), f.eks. sider med klikk i Search Console
 const VERSION = createHash('md5').update(String(Date.now())).digest('hex').slice(0, 8);
 const LETTERS = 'abcdefghijklmnopqrstuvwxyzæøå'.split('');
 const CONTENT = new Set(['NOUN', 'VERB', 'ADJ']);
@@ -367,7 +372,21 @@ const listOr = (a) => a.map((x) => `«${x}»`).join(' eller ');
   }
 }
 
-let wordPages = 0;
+const THIN_KEEP = new Set();
+if (THIN_NOINDEX) {
+  const txt = await readFile(THIN_KEEP_FILE, 'utf8').catch(() => '');
+  for (const l of txt.split(/\r?\n/)) { const s = l.trim().replace(/^https?:\/\/[^/]+/, ''); if (s && !s.startsWith('#')) THIN_KEEP.add(decodeURIComponent(s)); }
+}
+// true = tynn ordside (skal få noindex når THIN_NOINDEX er på)
+function thinWord(d, r, other, spell, rimPage) {
+  if (spell) return false; // skrivemåte-svar
+  if (THIN_KEEP.has(decodeURIComponent(wordPath(d.dict, r.w)))) return false;
+  if (!r.e.some((e) => e.d && e.d.length)) return true; // bare bøyning, ingen betydning
+  if (d.dict === 'nn' && other.byWord.get(r.w)?.s) return true; // samme ord har egen bokmålsside
+  if (rimPage) return false;
+  return r.f < THIN_MIN;
+}
+let wordPages = 0, thinPages = 0;
 for (const d of Object.values(D)) {
   const other = d.dict === 'bm' ? D.nn : D.bm;
   for (const r of d.recs) {
@@ -395,12 +414,15 @@ ${ana.length ? `<section class="rel"><h2>Ord med de samme bokstavene</h2>${wordL
 ${o ? `<p class="other">Se også <a href="${o.s ? u(wordPath(other.dict, o.w)) : u(`/vis/?d=${other.dict}&w=${enc(o.w)}`)}">${esc(o.w)} på ${other.dict === 'nn' ? 'nynorsk' : 'bokmål'}</a>.</p>` : ''}
 <p class="tools">Finn flere ord: <a href="${u(`/?m=starter&q=${enc(r.k)}`)}">starter på ${esc(r.k)}</a> · <a href="${u(`/?m=slutter&q=${enc(r.k)}`)}">slutter på ${esc(r.k)}</a> · <a href="${u(`/?m=bokstaver&q=${enc(r.k)}`)}">ord av bokstavene</a></p>`;
     const { title, desc } = wordMeta(r, first, sum, def, d.dict, spell);
+    const thin = THIN_NOINDEX && thinWord(d, r, other, spell, rimPage);
+    if (thin) thinPages++;
     pages.push({
       path: p,
+      noindex: thin,
       html: layout({
         title,
         description: desc,
-        canonical: p, body,
+        canonical: p, body, noindex: thin,
         jsonld: [crumbs([['Forsiden', '/'], [r.w, p]]), { '@context': 'https://schema.org', '@type': 'DefinedTerm', name: r.w, description: def || sum || r.w, inLanguage: d.dict === 'nn' ? 'nn' : 'nb', inDefinedTermSet: { '@type': 'DefinedTermSet', name: d.dict === 'nn' ? 'Nynorskordboka' : 'Bokmålsordboka', url: 'https://ordbokene.no' } }],
       }),
     });
@@ -663,4 +685,5 @@ await writeFile(path.join(OUT, 'robots.txt'), NOINDEX ? 'User-agent: *\nAllow: /
 if (process.env.SITE_DOMAIN && !BP) await writeFile(path.join(OUT, 'CNAME'), DOMAIN + '\n');
 await writeFile(path.join(OUT, '.nojekyll'), '');
 
+if (THIN_NOINDEX) console.log(`tynne ordsider med noindex: ${thinPages} av ${wordPages}`);
 console.log(`ferdig: ${pages.length} sider (${wordPages} ordsider, ${RIM_PAGES.size} rimsider) på ${((Date.now() - t0) / 1000).toFixed(1)} s → ${OUT} (${BASE}${NOINDEX ? ', noindex' : ''})`);
