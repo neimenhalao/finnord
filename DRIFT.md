@@ -98,6 +98,15 @@ Neste mottrekk (øverst = først). **Venter til fallet over er avklart.**
 - ~~**Skrivemåte-søk**~~ (gjort 2026-12-14, commit a6a7ef3, se «Skrivemåte» under). Mål samtidig med titlene, men hver for seg.
 - **Nynorske ordsider rangerer på bokmålssøk** (/nn/ord/interessert/, /nn/ord/forresten/): lenk tydelig til bokmålssiden øverst, og vurder hreflang/kanonisk-avklaring uten å endre indeksering.
 
+### 2026-12-28
+Search Console siste 7 dager (20.–26.12). Google søkt 28.12 uten personlig tilpasning (norske søk fra Bergen, engelske med gl=us). Snittplass 41,6. 0–9 visninger om dagen: fallet holder seg.
+| Søk | Visn. / klikk (7 d) | Plass (SC) | Plass i Google 28.12 | Over oss |
+|---|---|---|---|---|
+| finnord | 3 / 1 | 2,3 | ikke søkt | – |
+| skippertak kryssord | 1 / 0 | 35,0 | ikke blant de 9 første | gratiskryssord.no, synonym.no, kryssordkongen.no, kryssord.org, kryssordkjempen.no |
+- **Hva de gjør bedre:** kryssordnettstedene har egne sider per ord med løsninger sortert etter lengde («10 svar sortert etter lengde»).
+- **Målingene fra 21.12 (titler) og 28.12 («eller»-søk) kan ikke gjøres:** nesten ingen visninger etter fallet 13.12. Ta dem opp igjen hvis nettstedet kommer tilbake.
+
 ### Skrivemåte (2026-12-14, commit a6a7ef3)
 - Svar øverst på ordsiden («Riktig skrivemåte: **snilt**») og samlesiden `/skrivefeil/` (lenket fra forsiden, /oversikt/ og svarboksene). 209 feilstavinger, 50 par der begge former er riktige, 7 forvekslinger. Listen er laget for hånd i `tools/skrivemate.mjs`.
 - **Kontroll:** `npm test` (også i hvert bygg, som stopper ved feil): riktig form må være en form av ordet på siden, og feil form må ikke finnes på bokmål eller nynorsk, heller ikke bøyd. 14.12 ble alle i tillegg slått opp på ordbøkene.no uten treff på noen feil form.
